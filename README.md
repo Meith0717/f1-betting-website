@@ -10,8 +10,8 @@ A **private Formula 1 prediction game** built with **Flask**: users place bets o
 
 | Category | Description |
 |----------|-------------|
-| **User Authentication** | Login/registration with PBKDF2 password hashing, optional "Remember me" (30-day session), invite-only registration password **or single-use invite links**, user & admin roles, self-service account deletion. |
-| **Email & Invites** | Configurable SMTP mail server (admin page, env-var fallback) with a test-email card; admins generate 7-day single-use invite links (`/invite/<token>`) that open registration without the registration password — optionally emailed directly to the invitee. |
+| **User Authentication** | Login/registration with PBKDF2 password hashing, optional "Remember me" (30-day session), **invitation-only registration**, user & admin roles, self-service account deletion. |
+| **Email & Invites** | Configurable SMTP mail server (admin page, env-var fallback) with a test-email card; admins generate 7-day single-use invite links (`/invite/<token>`) that open registration — optionally emailed directly to the invitee. |
 | **Race Management** | Full F1 season schedule with session timings, fetched live from the Jolpica API; race cancellation support; automatic weekly schedule/driver refresh (Mondays 00:00 server time) plus a 12h maintenance job (00:00/12:00). |
 | **Betting System** | Bet on the next race's podium (top 3) + fastest lap. Bets close automatically 2 minutes before the race starts. Privacy-first: "My Bets" shows only your own bets; per-race details and full history are one click away. |
 | **Scoring System** | Up to 8 points per race: +1 per correct driver, +1 per correct team (per position), +1 fastest lap, +1 perfect-podium bonus. Ties broken by who reached the score first. |
@@ -63,7 +63,7 @@ chmod +x build.sh
 
 ```
 ├── Dockerfile, docker-compose.yml, .dockerignore
-├── .env                          # VAPID keys, SECRET_KEY, registration password (gitignored)
+├── .env                          # VAPID keys, SECRET_KEY, optional MAIL_* SMTP settings (gitignored)
 ├── src/
 │   ├── wsgi.py                   # gunicorn entry point (production)
 │   ├── run.py                    # dev server entry (debug mode)
@@ -162,7 +162,7 @@ Race schedule, drivers and results come from the free, open-source **Jolpica F1 
 | POST | `/admin/invites/new` | Create single-use invite link (optional email delivery) | admin |
 | GET | `/admin/logs/<name>` | Raw log file (`app`/`events`) as text/plain, opens in a new tab | admin |
 | GET | `/invite/<token>` | Invite link entry — forwards to registration | public |
-| GET/POST | `/register` | Registration (registration password, or `?invite=` token) | public |
+| GET/POST | `/register` | Registration via `?invite=` token (invitation only; the very first user can register openly and becomes admin) | public |
 | GET | `/help`, `/legal-notice` | Help & legal notice | public |
 | GET | `/api/vapid-public-key` | VAPID public key | public |
 | POST | `/api/save-subscription`, `/api/remove-subscription`, `/api/remove-all-subscriptions` | Push subscription management | login |
@@ -198,7 +198,7 @@ Icons: 72–512px PNGs + apple-touch-icon in `src/app/static/icons/`; manifest a
 - Session auth with a **persistent `SECRET_KEY`** (env var or `instance/.secret_key`, 0600, gitignored)
 - Admin routes protected by decorators; last admin cannot be deleted/demoted
 - Self-service account deletion requires password confirmation and purges the user's bets + push subscriptions
-- Registration gated by an admin-rotatable registration password or a signed, expiring (7-day), single-use invite token (`itsdangerous`, tracked by hash in `invites.json`)
+- Registration is invitation only: signed, expiring (7-day), single-use invite tokens (`itsdangerous`, tracked by hash in `invites.json`); the very first registered user is promoted to admin automatically
 - CSRF-safe session cookies; JSON stores written atomically with backup/restore
 - Production served by **gunicorn** inside Docker, behind an HTTPS reverse proxy
 

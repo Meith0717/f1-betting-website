@@ -114,13 +114,3 @@ def mail_from() -> Optional[str]:
 def mail_use_tls() -> bool:
     return (_get("MAIL_USE_TLS", "true") or "true").lower() in ("1", "true", "yes")
 
-
-# -- Registration ------------------------------------------------------------
-
-def registration_password() -> str:
-    return _get("REGISTRATION_PASSWORD", "f1betting2024")
-
-
-def set_registration_password(password: str) -> None:
-    """Set the registration password (runtime only — env var)."""
-    os.environ["REGISTRATION_PASSWORD"] = password

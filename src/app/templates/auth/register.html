@@ -11,10 +11,15 @@
 
     {% if invite_token %}
     <p class="form-hint mobile-hint invite-banner">
-      {{ icons.icon('megaphone') }} You were invited{% if invite_email %} as <strong>{{ invite_email }}</strong>{% endif %} — no registration password needed. The link works once and expires after 7 days.
+      {{ icons.icon('megaphone') }} You were invited{% if invite_email %} as <strong>{{ invite_email }}</strong>{% endif %} — the link works once and expires after 7 days.
     </p>
     {% endif %}
 
+    {% if invitation_only %}
+    <p class="form-hint mobile-hint">
+      {{ icons.icon('lock') }} Registration is invitation only. Ask an administrator for an invite link.
+    </p>
+    {% else %}
     <form method="POST" action="{{ url_for('auth.register') }}" class="auth-form">
       {% if invite_token %}
       <input type="hidden" name="invite" value="{{ invite_token }}" />
@@ -43,27 +48,11 @@
         />
       </div>
 
-      {% if require_registration_password %}
-      <div class="form-group">
-        <label for="registration_password" class="form-label">Registration Password</label>
-        <input
-          type="password"
-          id="registration_password"
-          name="registration_password"
-          required
-          placeholder="Enter registration password"
-          class="form-control mobile-input"
-        />
-        <p class="form-hint mobile-hint">
-          {{ icons.icon('lock') }} Please contact an administrator to get the registration code
-        </p>
-      </div>
-      {% endif %}
-
       <button type="submit" class="btn btn-primary btn-block btn-large">
         {{ icons.icon('user') }} Create Account
       </button>
     </form>
+    {% endif %}
 
     <div class="auth-footer">
       <p class="auth-footer-text">Already have an account?

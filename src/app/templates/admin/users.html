@@ -53,13 +53,6 @@
       {% endfor %}
       </div>
 
-      <div class="admin-actions mt-4">
-        <span class="text-small text-muted">Registration password: <strong>{{ registration_password }}</strong></span>
-        <form method="POST" action="{{ url_for('admin.change_registration_password') }}" class="inline-form">
-          <button type="submit" class="btn btn-primary btn-small">{{ icons.icon('lock') }} New Password</button>
-        </form>
-      </div>
-
       <form method="POST" action="{{ url_for('admin.reset_all_points') }}" class="mt-4"
             onsubmit="return confirm('Reset ALL user points to 0? This cannot be undone.');">
         <button type="submit" class="btn btn-danger btn-block">{{ icons.icon('trash') }} Reset All Points</button>
