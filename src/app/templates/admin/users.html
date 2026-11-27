@@ -16,7 +16,7 @@
       <div class="mobile-race-list">
       {% for username, user_data in users.items() %}
       <div class="mobile-race-card user-card">
-        <div class="mobile-race-header">
+        <div class="mobile-race-header user-header">
           <span class="username">{{ username }}</span>
           {% if user_data.is_admin %}
           <span class="admin-badge">{{ icons.icon('crown') }} Admin</span>
@@ -24,30 +24,30 @@
           <span class="regular-badge">{{ icons.icon('user') }}</span>
           {% endif %}
           <span class="event-when">{{ user_data.score }} pts</span>
+          <div class="action-cell user-actions">
+            {% if not user_data.is_admin %}
+            <form method="POST" action="{{ url_for('admin.promote_user', username=username) }}" class="inline-form">
+              <button type="submit" class="btn btn-success btn-small" title="Promote to admin">{{ icons.icon('crown') }}</button>
+            </form>
+            {% else %}
+            <form method="POST" action="{{ url_for('admin.demote_user', username=username) }}" class="inline-form">
+              <button type="submit" class="btn btn-warning btn-small" title="Demote from admin">{{ icons.icon('user') }}</button>
+            </form>
+            {% endif %}
+            <form method="POST" action="{{ url_for('admin.send_test_notification', username=username) }}" class="inline-form">
+              <button type="submit" class="btn btn-primary btn-small" title="Send test push notification">{{ icons.icon('megaphone') }}</button>
+            </form>
+            {% if username != session['username'] %}
+            <form method="POST" action="{{ url_for('admin.delete_user', username=username) }}" class="inline-form"
+                  onsubmit="return confirm('Delete user {{ username }}? This cannot be undone.');">
+              <button type="submit" class="btn btn-danger btn-small" title="Delete user">{{ icons.icon('trash') }}</button>
+            </form>
+            {% endif %}
+          </div>
         </div>
         <div class="race-meta-line">
           <span>{{ icons.icon('calendar') }} {{ user_data.created_at[:10]|date_fmt }}</span>
           <span>{{ icons.icon('clock') }} {{ user_data.last_login[:10]|date_fmt if user_data.last_login else 'never logged in' }}</span>
-        </div>
-        <div class="action-cell user-actions">
-          {% if not user_data.is_admin %}
-          <form method="POST" action="{{ url_for('admin.promote_user', username=username) }}" class="inline-form">
-            <button type="submit" class="btn btn-success btn-small" title="Promote to admin">{{ icons.icon('crown') }}</button>
-          </form>
-          {% else %}
-          <form method="POST" action="{{ url_for('admin.demote_user', username=username) }}" class="inline-form">
-            <button type="submit" class="btn btn-warning btn-small" title="Demote from admin">{{ icons.icon('user') }}</button>
-          </form>
-          {% endif %}
-          <form method="POST" action="{{ url_for('admin.send_test_notification', username=username) }}" class="inline-form">
-            <button type="submit" class="btn btn-primary btn-small" title="Send test push notification">{{ icons.icon('megaphone') }}</button>
-          </form>
-          {% if username != session['username'] %}
-          <form method="POST" action="{{ url_for('admin.delete_user', username=username) }}" class="inline-form"
-                onsubmit="return confirm('Delete user {{ username }}? This cannot be undone.');">
-            <button type="submit" class="btn btn-danger btn-small" title="Delete user">{{ icons.icon('trash') }}</button>
-          </form>
-          {% endif %}
         </div>
       </div>
       {% endfor %}
