@@ -48,7 +48,13 @@
 /* ---------- Reset & base ---------- */
 *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+  /* Canvas background: iOS Safari paints the rubber-band overscroll area
+     (above/below the page) with the html background — without this it is
+     the default white. Matches the bottom of the body gradient. */
+  background-color: #000;
+}
 
 body {
   font-family: var(--font);
