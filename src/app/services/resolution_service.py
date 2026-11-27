@@ -139,6 +139,11 @@ class ResolutionService:
                 logger.error("API returned %s for %s", resp.status_code, race_id)
                 return None
             transformed = self._transform(resp.json(), race_id, url)
+            if not transformed.get("results"):
+                # Never cache failures — a transient error must not block
+                # future resolution attempts forever
+                logger.error("No results in API response for %s, not caching", race_id)
+                return None
             cache = self._cache.load()
             cache[race_id] = transformed
             self._cache.save(cache)
@@ -148,11 +153,19 @@ class ResolutionService:
             return None
 
     def get_results(self, race_id: str) -> Optional[Dict]:
-        """Get cached results, or fetch from API if not cached."""
+        """Get cached results, or fetch from API if not cached (or cache is an error)."""
         cached = self._cache.load().get(race_id)
-        if cached:
+        if cached and cached.get("results"):
             return cached
         return self.fetch_from_api(race_id)
+
+    @staticmethod
+    def _position(r: Dict):
+        """Numeric finishing position, or None for NC/DNF/'-' entries."""
+        try:
+            return int(r.get("position"))
+        except (TypeError, ValueError):
+            return None
 
     def resolve_from_api(self, race_id: str) -> bool:
         """Resolve a race using F1 API results."""
@@ -161,7 +174,13 @@ class ResolutionService:
             logger.error("Insufficient results for %s", race_id)
             return False
 
-        top3 = [r["driverId"] for r in results["results"][:3] if r.get("driverId")]
+        # Classified finishers only, sorted by position — never trust raw array
+        # order, and skip NC/DNF entries even if they appear early
+        classified = sorted(
+            (r for r in results["results"] if self._position(r) is not None),
+            key=self._position,
+        )
+        top3 = [r["driverId"] for r in classified[:3] if r.get("driverId")]
         if len(top3) < 3:
             return False
 
