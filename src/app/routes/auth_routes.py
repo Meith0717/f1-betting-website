@@ -1,6 +1,5 @@
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash
 from ..auth_decorators import login_required
-from ..core import config
 from ..services.user_service import user_service
 from ..services.invite_service import invite_service
 
@@ -43,23 +42,20 @@ def login():
 
 @auth_bp.route("/register", methods=["GET", "POST"])
 def register():
-    """Handle user registration — open via valid invite token or registration password."""
+    """Handle user registration — invitation only (except the very first user)."""
     invite_token = request.values.get("invite", "")
     valid_invite = invite_service.validate(invite_token) if invite_token else None
+    is_first = len(user_service.load_all()) == 0
 
     if request.method == "POST":
         username = request.form.get("username")
         password = request.form.get("password")
-        reg_password = request.form.get("registration_password")
-
-        users = user_service.load_all()
-        is_first = len(users) == 0
 
         if not username or not password:
             flash("Username and password are required", "error")
-        elif not is_first and not valid_invite and reg_password != config.registration_password():
-            flash("Invalid registration password", "error")
-        elif username in users:
+        elif not is_first and not valid_invite:
+            flash("Registration is invitation only", "error")
+        elif username in user_service.load_all():
             flash("Username already exists", "error")
         else:
             user_service.create(username, password, is_admin=False)
@@ -68,9 +64,11 @@ def register():
             flash("Registration successful! Please login.", "success")
             return redirect(url_for("main.index"))
 
+    if not is_first and not valid_invite:
+        return render_template("auth/register.html", invitation_only=True)
+
     return render_template(
         "auth/register.html",
-        require_registration_password=len(user_service.load_all()) > 0 and not valid_invite,
         invite_token=invite_token if valid_invite else "",
         invite_email=valid_invite.get("email", "") if valid_invite else "",
     )

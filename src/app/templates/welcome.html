@@ -11,7 +11,7 @@
 
     <div class="card welcome-card">
       <p class="welcome-description">
-        Welcome to the ultimate Formula 1 betting experience! Sign in or create an account to start betting on races.
+        Welcome to the ultimate Formula 1 betting experience! Sign in to start betting on races.
       </p>
 
       <form method="POST" action="{{ url_for('auth.login') }}" class="auth-form">
@@ -52,9 +52,7 @@
       </form>
 
       <div class="auth-footer">
-        <p class="auth-footer-text">Don't have an account?
-          <a href="{{ url_for('auth.register') }}" class="auth-link">Create one</a>
-        </p>
+        <p class="auth-footer-text">Invitation only — ask an admin for an invite link</p>
       </div>
     </div>
   </div>

@@ -3,7 +3,6 @@ from flask import (
     session, flash,
 )
 from ..auth_decorators import admin_required
-from ..core import config
 from ..core.logger import get_logger, get_log_file_path, get_event_log_file_path
 from ..race_data_manager import race_data_manager
 from ..event_manager import event_manager
@@ -13,7 +12,6 @@ from ..services.mail_service import mail_service
 from ..services.invite_service import invite_service
 from ..services.mail_templates import invite_email_html
 import os
-import secrets
 from datetime import datetime, timedelta
 
 logger = get_logger(__name__)
@@ -110,7 +108,6 @@ def admin_users():
         "admin/users.html",
         users=user_service.load_all(),
         sorted_users=user_service.get_leaderboard(),
-        registration_password=config.registration_password(),
         invite_link=request.args.get("invite", ""),
     )
 
@@ -262,16 +259,6 @@ def send_test_notification(username):
     else:
         flash(f"Failed: {result.get('error', 'No subscriptions or unknown error')}", "error")
 
-    return redirect(url_for("admin.admin_users"))
-
-
-@admin_bp.route("/change-registration-password", methods=["POST"])
-@admin_required
-def change_registration_password():
-    """Generate a new random registration password."""
-    new_password = secrets.token_urlsafe(16)
-    config.set_registration_password(new_password)
-    flash(f"Registration password changed to: {new_password}", "success")
     return redirect(url_for("admin.admin_users"))
 
 
