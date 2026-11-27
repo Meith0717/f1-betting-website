@@ -27,6 +27,7 @@ from app.core import JsonStore
 _DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app", "data")
 RESULTS_FILE = os.environ.get("RESULTS_FILE", os.path.join(_DATA_DIR, "race_results.json"))
 RACES_FILE = os.path.join(_DATA_DIR, "races.json")
+DRIVERS_FILE = os.environ.get("DRIVERS_FILE", os.path.join(_DATA_DIR, "drivers.json"))
 
 
 def _norm_position(p):
@@ -51,6 +52,42 @@ def _norm_entry(r):
     if isinstance(nested, dict):
         r.setdefault("fastLapTime", nested.get("time"))
     return r
+
+
+def _sync_drivers(results_by_race):
+    """Add drivers present in race results but missing from drivers.json.
+
+    drivers.json feeds both the display name lookup and the scoring engine's
+    driver->team map, so a stale file shows wrong names and loses team points.
+    """
+    store = JsonStore(DRIVERS_FILE, default={"drivers": []})
+    drivers = store.load().get("drivers", [])
+    known = {d.get("driverId") for d in drivers}
+    added = []
+    for entry in results_by_race.values():
+        for r in entry.get("results", []):
+            did = r.get("driverId")
+            if not did or did in known:
+                continue
+            name = (r.get("driverName") or "").split(" ", 1)
+            surname = name[1] if len(name) > 1 else did
+            drivers.append(
+                {
+                    "driverId": did,
+                    "name": name[0],
+                    "surname": surname,
+                    "shortName": surname[:3].upper(),
+                    "number": str(r.get("driverNumber") or "N/A"),
+                    "teamId": r.get("teamId") or "Unknown",
+                }
+            )
+            known.add(did)
+            added.append(did)
+    for d in drivers:
+        if d.get("number") is not None:
+            d["number"] = str(d["number"])
+    store.save({"drivers": drivers})
+    return added
 
 
 def fix():
@@ -91,6 +128,9 @@ def fix():
     print(f"race_results.json: kept {fixed} races")
     print(f"  removed orphaned race_ids: {removed_orphans or 'none'}")
     print(f"  removed error/empty entries (will refetch): {removed_errors or 'none'}")
+
+    added = _sync_drivers(out)
+    print(f"drivers.json: added missing drivers from results: {added or 'none'}")
 
 
 if __name__ == "__main__":
