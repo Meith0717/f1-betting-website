@@ -61,12 +61,12 @@ body {
   font-size: 16px;
   line-height: 1.5;
   color: var(--text);
-  /* Fixed background: faint dot grid + red glow over black */
+  /* Fixed background: dot grid + red glow over black */
   background:
-    radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    radial-gradient(1000px 600px at 50% -15%, rgba(225, 6, 0, 0.18), transparent 60%),
-    linear-gradient(180deg, #0a0a0c 0%, #000000 100%);
-  background-size: 24px 24px, auto, auto;
+    radial-gradient(rgba(255, 255, 255, 0.09) 1.2px, transparent 1.3px),
+    radial-gradient(1200px 700px at 50% -15%, rgba(225, 6, 0, 0.28), transparent 60%),
+    linear-gradient(180deg, #121216 0%, #000000 100%);
+  background-size: 22px 22px, auto, auto;
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
