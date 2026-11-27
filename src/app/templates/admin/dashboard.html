@@ -66,6 +66,15 @@
                 <a href="{{ url_for('admin.admin_system') }}" class="btn btn-primary btn-small">{{ icons.icon('chevron') }} Open</a>
               </td>
             </tr>
+            <tr>
+              <td>
+                <strong>{{ icons.icon('megaphone') }} Mail Server</strong><br>
+                <span class="text-muted text-small">SMTP settings for no-reply emails · test send</span>
+              </td>
+              <td class="text-center" style="white-space: nowrap;">
+                <a href="{{ url_for('admin.admin_mail') }}" class="btn btn-primary btn-small">{{ icons.icon('chevron') }} Open</a>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>

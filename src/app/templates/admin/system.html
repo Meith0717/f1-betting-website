@@ -8,56 +8,6 @@
   {% set icon = 'gear' %}
   {% include '_page_header.html' %}
 
-  <!-- Mail Server -->
-  <div class="card admin-section">
-    <div class="card-header">
-      <h2 class="card-title">{{ icons.icon('megaphone') }} Mail Server</h2>
-    </div>
-    <div class="card-content">
-      <form method="POST" action="{{ url_for('admin.save_mail_settings') }}">
-        <div class="form-group">
-          <label class="form-label">SMTP Host</label>
-          <input type="text" name="host" class="form-control" value="{{ mail_config.host }}" placeholder="smtp.example.com" required>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Port</label>
-          <input type="number" name="port" class="form-control" value="{{ mail_config.port }}" min="1" max="65535" required>
-        </div>
-        <div class="form-group">
-          <label class="form-label">From (no-reply address)</label>
-          <input type="email" name="from_address" class="form-control" value="{{ mail_config.from_address }}" placeholder="no-reply@example.com" required>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Username</label>
-          <input type="text" name="username" class="form-control" value="{{ mail_config.username }}" placeholder="optional">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Password {% if mail_config.password_set %}(leave empty to keep current){% endif %}</label>
-          <input type="password" name="password" class="form-control" value="" placeholder="{% if mail_config.password_set %}••••••{% else %}optional{% endif %}">
-        </div>
-        <div class="form-group">
-          <label class="form-label"><input type="checkbox" name="use_tls" {% if mail_config.use_tls %}checked{% endif %}> Use STARTTLS (disable for SSL on port 465)</label>
-        </div>
-        <button type="submit" class="btn btn-primary btn-block">{{ icons.icon('check') }} Save Settings</button>
-      </form>
-    </div>
-  </div>
-
-  <!-- Mail Test -->
-  <div class="card admin-section">
-    <div class="card-header">
-      <h2 class="card-title">{{ icons.icon('megaphone') }} Send Test Email</h2>
-    </div>
-    <div class="card-content">
-      <form method="POST" action="{{ url_for('admin.send_test_mail') }}" class="cancel-form">
-        <div class="form-group">
-          <input type="email" name="receiver" class="form-control" placeholder="receiver@example.com" required>
-        </div>
-        <button type="submit" class="btn btn-secondary btn-block">{{ icons.icon('megaphone') }} Send Test</button>
-      </form>
-    </div>
-  </div>
-
   <!-- Logs -->
   <div class="card admin-section">
     <div class="card-header">
