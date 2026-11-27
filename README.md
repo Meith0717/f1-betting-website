@@ -182,7 +182,7 @@ Icons: 72–512px PNGs + apple-touch-icon in `src/app/static/icons/`; manifest a
 ---
 
 ## Security
-- Passwords hashed with **PBKDF2-SHA256** (100k iterations); legacy plaintext migrated on login
+- Passwords hashed with **PBKDF2-SHA256** (100k iterations)
 - Session auth with a **persistent `SECRET_KEY`** (env var or `instance/.secret_key`, 0600, gitignored)
 - Admin routes protected by decorators; last admin cannot be deleted/demoted
 - Self-service account deletion requires password confirmation and purges the user's bets + push subscriptions

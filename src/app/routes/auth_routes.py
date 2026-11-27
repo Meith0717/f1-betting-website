@@ -20,12 +20,7 @@ def login():
             session["username"] = username
             session["is_admin"] = users[username].get("is_admin", False)
             session.permanent = bool(request.form.get("remember_me"))
-
-            # Migrate legacy plaintext passwords
-            if not users[username]["password"].startswith("pbkdf2_sha256$"):
-                user_service.migrate_password(username, password)
-            else:
-                user_service.record_login(username)
+            user_service.record_login(username)
 
             flash("Login successful!", "success")
             return redirect(url_for("main.index"))

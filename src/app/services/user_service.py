@@ -40,9 +40,9 @@ class UserService:
 
     @staticmethod
     def verify_password(stored_password: str, provided_password: str) -> bool:
-        """Verify a password against a stored hash (supports legacy plaintext)."""
+        """Verify a password against a stored PBKDF2 hash."""
         if not stored_password.startswith("pbkdf2_sha256$"):
-            return stored_password == provided_password
+            return False
         _, salt, hashed = stored_password.split("$")
         new_hash = hashlib.pbkdf2_hmac(
             "sha256",
@@ -113,10 +113,6 @@ class UserService:
     def record_login(self, username: str) -> None:
         """Update last_login timestamp."""
         self.update(username, last_login=datetime.now(pytz.UTC).isoformat())
-
-    def migrate_password(self, username: str, plaintext_password: str) -> None:
-        """Migrate a legacy plaintext password to a hashed one."""
-        self.update(username, password=self.hash_password(plaintext_password))
 
     # -- Scoring ------------------------------------------------------------
 
