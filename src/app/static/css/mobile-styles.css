@@ -39,6 +39,7 @@
 
   --nav-height: 56px;
   --tabbar-height: 60px;
+  --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
   --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -107,6 +108,8 @@ h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; }
   position: sticky;
   top: 0;
   z-index: 100;
+  /* Extend the bar into the top safe area (Dynamic Island / notch / status bar) */
+  padding-top: var(--safe-top);
   background: rgba(23, 23, 27, 0.55);
   border-bottom: 1px solid var(--border);
   backdrop-filter: blur(12px);
