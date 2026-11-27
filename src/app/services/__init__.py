@@ -2,6 +2,7 @@ from .user_service import UserService, user_service
 from .bet_service import BetService, bet_service
 from .resolution_service import ResolutionService, resolution_service
 from .notification_service import NotificationService, notification_service
+from .mail_service import MailService, mail_service
 from .view_models import build_betting_dashboard, build_overview_context, race_summary
 
 __all__ = [
@@ -13,6 +14,8 @@ __all__ = [
     "resolution_service",
     "NotificationService",
     "notification_service",
+    "MailService",
+    "mail_service",
     "build_betting_dashboard",
     "build_overview_context",
     "race_summary",

@@ -89,6 +89,32 @@ def display_timezone() -> Optional[str]:
     return _get("APP_TIMEZONE")
 
 
+# -- Mail (SMTP) --------------------------------------------------------------
+
+def mail_host() -> Optional[str]:
+    return _get("MAIL_HOST")
+
+
+def mail_port() -> Optional[str]:
+    return _get("MAIL_PORT")
+
+
+def mail_user() -> Optional[str]:
+    return _get("MAIL_USER")
+
+
+def mail_password() -> Optional[str]:
+    return _get("MAIL_PASSWORD")
+
+
+def mail_from() -> Optional[str]:
+    return _get("MAIL_FROM")
+
+
+def mail_use_tls() -> bool:
+    return (_get("MAIL_USE_TLS", "true") or "true").lower() in ("1", "true", "yes")
+
+
 # -- Registration ------------------------------------------------------------
 
 def registration_password() -> str:

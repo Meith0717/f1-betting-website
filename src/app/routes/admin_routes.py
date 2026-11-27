@@ -9,6 +9,7 @@ from ..race_data_manager import race_data_manager
 from ..event_manager import event_manager
 from ..push_manager import push_manager
 from ..services.user_service import user_service
+from ..services.mail_service import mail_service
 import os
 import secrets
 from datetime import datetime, timedelta
@@ -114,11 +115,46 @@ def admin_users():
 @admin_bp.route("/system")
 @admin_required
 def admin_system():
-    """Admin sub-page: logs and active events."""
+    """Admin sub-page: logs, active events and mail server settings."""
     return render_template(
         "admin/system.html",
         active_events=_event_display_entries(),
+        mail_config=mail_service.get_masked(),
     )
+
+
+@admin_bp.route("/mail-settings", methods=["POST"])
+@admin_required
+def save_mail_settings():
+    """Save SMTP settings; empty password keeps the stored one."""
+    try:
+        port = int(request.form.get("port", "587"))
+    except ValueError:
+        flash("Port must be a number", "error")
+        return redirect(url_for("admin.admin_system"))
+    mail_service.save(
+        host=request.form.get("host", ""),
+        port=port,
+        username=request.form.get("username", ""),
+        password=request.form.get("password", ""),
+        from_address=request.form.get("from_address", ""),
+        use_tls=bool(request.form.get("use_tls")),
+    )
+    flash("Mail server settings saved", "success")
+    return redirect(url_for("admin.admin_system"))
+
+
+@admin_bp.route("/mail-test", methods=["POST"])
+@admin_required
+def send_test_mail():
+    """Send a test email to the given receiver."""
+    receiver = request.form.get("receiver", "").strip()
+    result = mail_service.send_test(receiver)
+    if result["success"]:
+        flash(f"Test email sent to {receiver}", "success")
+    else:
+        flash(f"Failed to send test email: {result['error']}", "error")
+    return redirect(url_for("admin.admin_system"))
 
 
 @admin_bp.route("/users/<username>/promote", methods=["POST"])
