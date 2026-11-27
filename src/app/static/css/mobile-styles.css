@@ -1141,19 +1141,11 @@ hr.my-4 { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
 /*****************************
 * Admin dashboard
 *****************************/
-.user-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
-  flex-wrap: wrap;
-}
-.user-row:last-of-type { border-bottom: none; }
-.user-row-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.user-row-info .username { font-weight: 700; font-size: 15px; }
-.user-row-meta { font-size: 12px; color: var(--text-muted); }
+.user-card { padding: 10px 12px; }
+.user-card .username { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-card .mobile-race-header { margin-bottom: 6px; }
+.user-actions { margin-top: 8px; }
+.user-actions .btn-small { padding: 4px 8px; }
 .admin-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .mb-16 { margin-bottom: 16px; }
 

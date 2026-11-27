@@ -13,18 +13,23 @@
       <h2 class="card-title">{{ icons.icon('user') }} Users</h2>
     </div>
     <div class="card-content">
+      <div class="mobile-race-list">
       {% for username, user_data in users.items() %}
-      <div class="user-row">
-        <div class="user-row-info">
+      <div class="mobile-race-card user-card">
+        <div class="mobile-race-header">
           <span class="username">{{ username }}</span>
           {% if user_data.is_admin %}
           <span class="admin-badge">{{ icons.icon('crown') }} Admin</span>
           {% else %}
-          <span class="regular-badge">{{ icons.icon('user') }} User</span>
+          <span class="regular-badge">{{ icons.icon('user') }}</span>
           {% endif %}
-          <span class="user-row-meta">{{ user_data.score }} pts · joined {{ user_data.created_at[:10]|date_fmt }} · {{ user_data.last_login[:10]|date_fmt if user_data.last_login else 'never logged in' }}</span>
+          <span class="event-when">{{ user_data.score }} pts</span>
         </div>
-        <div class="action-cell">
+        <div class="race-meta-line">
+          <span>{{ icons.icon('calendar') }} {{ user_data.created_at[:10]|date_fmt }}</span>
+          <span>{{ icons.icon('clock') }} {{ user_data.last_login[:10]|date_fmt if user_data.last_login else 'never logged in' }}</span>
+        </div>
+        <div class="action-cell user-actions">
           {% if not user_data.is_admin %}
           <form method="POST" action="{{ url_for('admin.promote_user', username=username) }}" class="inline-form">
             <button type="submit" class="btn btn-success btn-small" title="Promote to admin">{{ icons.icon('crown') }}</button>
@@ -46,6 +51,7 @@
         </div>
       </div>
       {% endfor %}
+      </div>
 
       <div class="admin-actions mt-4">
         <span class="text-small text-muted">Registration password: <strong>{{ registration_password }}</strong></span>
