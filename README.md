@@ -11,7 +11,7 @@ A **private Formula 1 prediction game** built with **Flask**: users place bets o
 | Category | Description |
 |----------|-------------|
 | **User Authentication** | Login/registration with PBKDF2 password hashing, optional "Remember me" (30-day session), **invitation-only registration**, user & admin roles, self-service account deletion. |
-| **Email & Invites** | Configurable SMTP mail server (admin page, env-var fallback) with a test-email card; admins generate 7-day single-use invite links (`/invite/<token>`) that open registration — optionally emailed directly to the invitee. |
+| **Email & Invites** | Configurable SMTP mail server (admin page, env-var fallback) with a test-email card; admins generate 24-hour single-use invite links (`/invite/<token>`) that open registration — optionally emailed directly to the invitee. |
 | **Race Management** | Full F1 season schedule with session timings, fetched live from the Jolpica API; race cancellation support; automatic weekly schedule/driver refresh (Mondays 00:00 server time) plus a 12h maintenance job (00:00/12:00). |
 | **Betting System** | Bet on the next race's podium (top 3) + fastest lap. Bets close automatically 2 minutes before the race starts. Privacy-first: "My Bets" shows only your own bets; per-race details and full history are one click away. |
 | **Scoring System** | Up to 8 points per race: +1 per correct driver, +1 per correct team (per position), +1 fastest lap, +1 perfect-podium bonus. Ties broken by who reached the score first. |
@@ -198,7 +198,7 @@ Icons: 72–512px PNGs + apple-touch-icon in `src/app/static/icons/`; manifest a
 - Session auth with a **persistent `SECRET_KEY`** (env var or `instance/.secret_key`, 0600, gitignored)
 - Admin routes protected by decorators; last admin cannot be deleted/demoted
 - Self-service account deletion requires password confirmation and purges the user's bets + push subscriptions
-- Registration is invitation only: signed, expiring (7-day), single-use invite tokens (`itsdangerous`, tracked by hash in `invites.json`); the very first registered user is promoted to admin automatically
+- Registration is invitation only: signed, expiring (24-hour), single-use invite tokens (`itsdangerous`, tracked by hash in `invites.json`); the very first registered user is promoted to admin automatically
 - CSRF-safe session cookies; JSON stores written atomically with backup/restore
 - Production served by **gunicorn** inside Docker, behind an HTTPS reverse proxy
 
