@@ -71,8 +71,11 @@ class MailService:
 
     # -- Sending ------------------------------------------------------------
 
-    def send(self, to: str, subject: str, body: str) -> Dict:
-        """Send a plain-text email. Returns {"success": bool, "error": str}."""
+    def send(self, to: str, subject: str, body: str, html: str = None) -> Dict:
+        """Send an email (plain text, plus optional HTML alternative).
+
+        Returns {"success": bool, "error": str}.
+        """
         cfg = self.get_effective()
         if not self.is_configured():
             return {"success": False, "error": "Mail server not configured"}
@@ -84,6 +87,8 @@ class MailService:
         msg["From"] = cfg["from_address"]
         msg["To"] = to
         msg.set_content(body)
+        if html:
+            msg.add_alternative(html, subtype="html")
 
         try:
             if int(cfg["port"]) == 465:
@@ -103,8 +108,15 @@ class MailService:
             return {"success": False, "error": str(e)}
 
     def send_test(self, to: str) -> Dict:
-        """Send a test email to verify the configuration."""
-        return self.send(to, "F1 Betting — Test Email", "This is a test email from your F1 Betting server. The mail configuration works!")
+        """Send a test email (templated HTML + plain text) to verify the configuration."""
+        from .mail_templates import test_email_html
+
+        return self.send(
+            to,
+            "F1 Betting — Test Email",
+            "This is a test email from your F1 Betting server. The mail configuration works!",
+            html=test_email_html(to),
+        )
 
 
 mail_service = MailService()

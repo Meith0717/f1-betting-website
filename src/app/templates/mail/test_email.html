@@ -1,0 +1,10 @@
+{% extends 'mail/base.html' %}
+{% block content %}
+<h1 style="color:#f5f5f7;font-size:18px;margin:0 0 12px;">Test Email</h1>
+<p style="color:#a1a1aa;font-size:14px;line-height:1.6;margin:0 0 12px;">
+  Hello{% if receiver_name %} {{ receiver_name }}{% endif %}! This is a test email from your F1 Betting server.
+</p>
+<p style="color:#a1a1aa;font-size:14px;line-height:1.6;margin:0;">
+  If you received this, your SMTP configuration (host, port, credentials, no-reply address) works correctly.
+</p>
+{% endblock %}
