@@ -21,10 +21,6 @@
         <form method="POST" action="{{ url_for('admin.update_drivers') }}" class="action-form">
           <button type="submit" class="btn btn-primary btn-block">{{ icons.icon('driver') }} Update Drivers</button>
         </form>
-        <form method="POST" action="{{ url_for('admin.reset_all_points') }}" class="action-form"
-              onsubmit="return confirm('Reset ALL user points to 0? This cannot be undone.');">
-          <button type="submit" class="btn btn-danger btn-block">{{ icons.icon('trash') }} Reset All Points</button>
-        </form>
       </div>
     </div>
   </div>

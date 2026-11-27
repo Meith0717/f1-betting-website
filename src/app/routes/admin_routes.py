@@ -209,7 +209,7 @@ def reset_all_points():
     """Reset all user scores to 0."""
     user_service.reset_all_scores()
     flash("All user points have been reset to 0!", "success")
-    return redirect(url_for("admin.admin_races"))
+    return redirect(url_for("admin.admin_users"))
 
 
 @admin_bp.route("/update-races", methods=["POST"])
