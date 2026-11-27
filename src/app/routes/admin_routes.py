@@ -10,6 +10,8 @@ from ..event_manager import event_manager
 from ..push_manager import push_manager
 from ..services.user_service import user_service
 from ..services.mail_service import mail_service
+from ..services.invite_service import invite_service
+from ..services.mail_templates import invite_email_html
 import os
 import secrets
 from datetime import datetime, timedelta
@@ -109,6 +111,7 @@ def admin_users():
         users=user_service.load_all(),
         sorted_users=user_service.get_leaderboard(),
         registration_password=config.registration_password(),
+        invite_link=request.args.get("invite", ""),
     )
 
 
@@ -164,6 +167,30 @@ def send_test_mail():
     else:
         flash(f"Failed to send test email: {result['error']}", "error")
     return redirect(url_for("admin.admin_mail"))
+
+
+@admin_bp.route("/invites/new", methods=["POST"])
+@admin_required
+def create_invite():
+    """Create a single-use invite link; optionally email it to the invitee."""
+    email = request.form.get("email", "").strip()
+    token = invite_service.create(email)
+    link = url_for("auth.invite", token=token, _external=True)
+    if email and mail_service.is_configured():
+        result = mail_service.send(
+            email,
+            "You're invited to F1 Betting",
+            "You have been invited to join the private F1 Betting game:\n\n"
+            f"{link}\n\nThe link is valid for 7 days and can be used once.",
+            html=invite_email_html(link),
+        )
+        if result["success"]:
+            flash(f"Invite created and sent to {email}", "success")
+        else:
+            flash(f"Invite created, but email failed: {result['error']}", "error")
+    else:
+        flash("Invite link created", "success")
+    return redirect(url_for("admin.admin_users", invite=link))
 
 
 @admin_bp.route("/users/<username>/promote", methods=["POST"])

@@ -9,7 +9,16 @@
       <p class="auth-subtitle">Join the F1 betting community</p>
     </div>
 
+    {% if invite_token %}
+    <p class="form-hint mobile-hint invite-banner">
+      {{ icons.icon('megaphone') }} You were invited{% if invite_email %} as <strong>{{ invite_email }}</strong>{% endif %} — no registration password needed. The link works once and expires after 7 days.
+    </p>
+    {% endif %}
+
     <form method="POST" action="{{ url_for('auth.register') }}" class="auth-form">
+      {% if invite_token %}
+      <input type="hidden" name="invite" value="{{ invite_token }}" />
+      {% endif %}
       <div class="form-group">
         <label for="username" class="form-label">Username</label>
         <input

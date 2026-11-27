@@ -1,0 +1,83 @@
+"""
+Invite service — signed, expiring, single-use invite tokens.
+
+Tokens are self-contained (itsdangerous, signed with SECRET_KEY) and
+additionally tracked by hash in data/invites.json so each link works once.
+"""
+
+import hashlib
+import os
+from typing import Dict, Optional
+
+from itsdangerous import URLSafeTimedSerializer
+
+from ..core import JsonStore, config
+from ..core.logger import get_logger
+from ..timezone_utils import timezone_utils
+
+logger = get_logger(__name__)
+
+INVITE_SALT = "f1betting-invite-v1"
+INVITE_MAX_AGE = 7 * 24 * 3600  # 7 days
+
+
+class InviteService:
+    def __init__(self, data_file: str = None):
+        if data_file is None:
+            data_file = os.path.join(
+                os.path.dirname(os.path.dirname(__file__)), "data", "invites.json"
+            )
+        self._store = JsonStore(data_file, default={"invites": {}})
+
+    @staticmethod
+    def _serializer() -> URLSafeTimedSerializer:
+        return URLSafeTimedSerializer(config.secret_key())
+
+    @staticmethod
+    def _hash(token: str) -> str:
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+    def create(self, email: str = "") -> str:
+        """Create a new single-use invite token, optionally bound to an email."""
+        payload = {
+            "purpose": "invite",
+            "email": email or "",
+            "created_at": timezone_utils.now_iso(),
+        }
+        token = self._serializer().dumps(payload, salt=INVITE_SALT)
+        data = self._store.load()
+        data["invites"][self._hash(token)] = {
+            "email": email or "",
+            "created_at": payload["created_at"],
+            "used": False,
+        }
+        self._store.save(data)
+        logger.info("Invite created (email=%s)", email or "-")
+        return token
+
+    def validate(self, token: str) -> Optional[Dict]:
+        """Return the payload if the token is valid and unused, else None."""
+        if not token:
+            return None
+        try:
+            payload = self._serializer().loads(token, salt=INVITE_SALT, max_age=INVITE_MAX_AGE)
+        except Exception:
+            return None
+        if not isinstance(payload, dict) or payload.get("purpose") != "invite":
+            return None
+        entry = self._store.load()["invites"].get(self._hash(token))
+        if entry is None or entry.get("used"):
+            return None
+        return payload
+
+    def consume(self, token: str) -> None:
+        """Mark a token as used (call after successful registration)."""
+        data = self._store.load()
+        entry = data["invites"].get(self._hash(token))
+        if entry is not None:
+            entry["used"] = True
+            entry["used_at"] = timezone_utils.now_iso()
+            self._store.save(data)
+
+
+invite_service = InviteService()
