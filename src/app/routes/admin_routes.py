@@ -178,7 +178,7 @@ def create_invite():
             email,
             "You're invited to F1 Betting",
             "You have been invited to join the private F1 Betting game:\n\n"
-            f"{link}\n\nThe link is valid for 7 days and can be used once.",
+            f"{link}\n\nThe link is valid for 24 hours and can be used once.",
             html=invite_email_html(link),
         )
         if result["success"]:

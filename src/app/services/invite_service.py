@@ -18,7 +18,7 @@ from ..timezone_utils import timezone_utils
 logger = get_logger(__name__)
 
 INVITE_SALT = "f1betting-invite-v1"
-INVITE_MAX_AGE = 7 * 24 * 3600  # 7 days
+INVITE_MAX_AGE = 24 * 3600  # 24 hours
 
 
 class InviteService:
