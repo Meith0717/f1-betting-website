@@ -74,7 +74,7 @@ def _event_display_entries():
 @admin_bp.route("/")
 @admin_required
 def admin_dashboard():
-    """Admin dashboard with system statistics."""
+    """Admin hub: stats overview + links to the admin sub-pages."""
     logger.info("Admin dashboard accessed")
 
     users = user_service.load_all()
@@ -82,11 +82,41 @@ def admin_dashboard():
     return render_template(
         "admin/dashboard.html",
         users=users,
-        registration_password=config.registration_password(),
         total_points=sum(u.get("score", 0) for u in users.values()),
-        sorted_users=user_service.get_leaderboard(),
+        races=race_data_manager.get_all_races(),
+        active_event_count=len(event_manager.list_events()),
+    )
+
+
+@admin_bp.route("/races")
+@admin_required
+def admin_races():
+    """Admin sub-page: race data management + cancel/reactivate."""
+    return render_template(
+        "admin/races.html",
         races=race_data_manager.get_all_races(),
         canceled_race_ids=race_data_manager.get_canceled_race_ids(),
+    )
+
+
+@admin_bp.route("/users")
+@admin_required
+def admin_users():
+    """Admin sub-page: user management & security."""
+    return render_template(
+        "admin/users.html",
+        users=user_service.load_all(),
+        sorted_users=user_service.get_leaderboard(),
+        registration_password=config.registration_password(),
+    )
+
+
+@admin_bp.route("/system")
+@admin_required
+def admin_system():
+    """Admin sub-page: logs and active events."""
+    return render_template(
+        "admin/system.html",
         active_events=_event_display_entries(),
     )
 
@@ -100,7 +130,7 @@ def promote_user(username):
         flash(f"User {username} promoted to admin", "success")
     else:
         flash(f"User {username} not found", "error")
-    return redirect(url_for("admin.admin_dashboard"))
+    return redirect(url_for("admin.admin_users"))
 
 
 @admin_bp.route("/users/<username>/demote", methods=["POST"])
@@ -109,14 +139,14 @@ def demote_user(username):
     """Demote an admin to regular user (cannot demote the last admin)."""
     if not user_service.exists(username):
         flash(f"User {username} not found", "error")
-        return redirect(url_for("admin.admin_dashboard"))
+        return redirect(url_for("admin.admin_users"))
 
     if user_service.count_admins() <= 1:
         flash("Cannot demote the last admin. At least one admin must remain.", "error")
     else:
         user_service.update(username, is_admin=False)
         flash(f"User {username} demoted from admin", "success")
-    return redirect(url_for("admin.admin_dashboard"))
+    return redirect(url_for("admin.admin_users"))
 
 
 @admin_bp.route("/users/<username>/delete", methods=["POST"])
@@ -125,11 +155,11 @@ def delete_user(username):
     """Delete a user (cannot delete self or the last admin)."""
     if username == session.get("username"):
         flash("Cannot delete your own account", "error")
-        return redirect(url_for("admin.admin_dashboard"))
+        return redirect(url_for("admin.admin_users"))
 
     if not user_service.exists(username):
         flash(f"User {username} not found", "error")
-        return redirect(url_for("admin.admin_dashboard"))
+        return redirect(url_for("admin.admin_users"))
 
     is_admin = user_service.get(username).get("is_admin", False)
     if is_admin and user_service.count_admins() <= 1:
@@ -137,7 +167,7 @@ def delete_user(username):
     else:
         user_service.delete(username)
         flash(f"User {username} deleted successfully", "success")
-    return redirect(url_for("admin.admin_dashboard"))
+    return redirect(url_for("admin.admin_users"))
 
 
 @admin_bp.route("/users/<username>/send-test-notification", methods=["POST"])
@@ -146,7 +176,7 @@ def send_test_notification(username):
     """Send a test push notification to a specific user."""
     if not user_service.exists(username):
         flash(f"User {username} not found", "error")
-        return redirect(url_for("admin.admin_dashboard"))
+        return redirect(url_for("admin.admin_users"))
 
     result = push_manager.send_to_user(
         username,
@@ -160,7 +190,7 @@ def send_test_notification(username):
     else:
         flash(f"Failed: {result.get('error', 'No subscriptions or unknown error')}", "error")
 
-    return redirect(url_for("admin.admin_dashboard"))
+    return redirect(url_for("admin.admin_users"))
 
 
 @admin_bp.route("/change-registration-password", methods=["POST"])
@@ -170,7 +200,7 @@ def change_registration_password():
     new_password = secrets.token_urlsafe(16)
     config.set_registration_password(new_password)
     flash(f"Registration password changed to: {new_password}", "success")
-    return redirect(url_for("admin.admin_dashboard"))
+    return redirect(url_for("admin.admin_users"))
 
 
 @admin_bp.route("/reset-all-points", methods=["POST"])
@@ -179,7 +209,7 @@ def reset_all_points():
     """Reset all user scores to 0."""
     user_service.reset_all_scores()
     flash("All user points have been reset to 0!", "success")
-    return redirect(url_for("admin.admin_dashboard"))
+    return redirect(url_for("admin.admin_races"))
 
 
 @admin_bp.route("/update-races", methods=["POST"])
@@ -190,7 +220,7 @@ def update_races():
         flash("Race data updated successfully from F1 API!", "success")
     else:
         flash("Failed to update race data from F1 API", "error")
-    return redirect(url_for("admin.admin_dashboard"))
+    return redirect(url_for("admin.admin_races"))
 
 
 @admin_bp.route("/update-drivers", methods=["POST"])
@@ -201,7 +231,7 @@ def update_drivers():
         flash("Driver data updated successfully from F1 API!", "success")
     else:
         flash("Failed to update driver data from F1 API", "error")
-    return redirect(url_for("admin.admin_dashboard"))
+    return redirect(url_for("admin.admin_races"))
 
 
 @admin_bp.route("/cancel-race", methods=["POST"])
@@ -212,13 +242,13 @@ def cancel_race(race_id=None):
     race_id = race_id or request.form.get("race_id")
     if not race_id:
         flash("No race selected", "error")
-        return redirect(url_for("admin.admin_dashboard"))
+        return redirect(url_for("admin.admin_races"))
 
     if race_data_manager.cancel_race(race_id):
         flash(f"Race {race_id} marked as canceled!", "success")
     else:
         flash(f"Race {race_id} is already canceled or failed", "info")
-    return redirect(url_for("admin.admin_dashboard"))
+    return redirect(url_for("admin.admin_races"))
 
 
 @admin_bp.route("/uncancel-race", methods=["POST"])
@@ -229,13 +259,13 @@ def uncancel_race(race_id=None):
     race_id = race_id or request.form.get("race_id")
     if not race_id:
         flash("No race selected", "error")
-        return redirect(url_for("admin.admin_dashboard"))
+        return redirect(url_for("admin.admin_races"))
 
     if race_data_manager.uncancel_race(race_id):
         flash(f"Race {race_id} marked as active!", "success")
     else:
         flash(f"Race {race_id} is not canceled or failed", "info")
-    return redirect(url_for("admin.admin_dashboard"))
+    return redirect(url_for("admin.admin_races"))
 
 
 @admin_bp.route("/logs/<name>")
@@ -248,14 +278,14 @@ def view_log(name):
     }.get(name)
     if not path or not os.path.exists(path):
         flash("Log file not found", "error")
-        return redirect(url_for("admin.admin_dashboard"))
+        return redirect(url_for("admin.admin_system"))
     try:
         with open(path, "r") as f:
             content = f.read()
     except Exception as e:
         logger.error("Error reading log file %s: %s", path, e)
         flash("Error reading log file", "error")
-        return redirect(url_for("admin.admin_dashboard"))
+        return redirect(url_for("admin.admin_system"))
     return Response(content, mimetype="text/plain; charset=utf-8")
 
 

@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% import '_icons.html' as icons %}
+{% block content %}
+
+<div class="container">
+  {% set back_url = url_for('admin.admin_dashboard') %}
+  {% set title = 'Races & Data' %}
+  {% set icon = 'calendar' %}
+  {% include '_page_header.html' %}
+
+  <!-- Data Management -->
+  <div class="card mobile-admin-section">
+    <div class="card-header">
+      <h2 class="card-title">{{ icons.icon('chart') }} Data Management</h2>
+    </div>
+    <div class="card-content">
+      <div class="mobile-admin-actions">
+        <form method="POST" action="{{ url_for('admin.update_races') }}" class="action-form">
+          <button type="submit" class="btn btn-primary btn-block">{{ icons.icon('calendar') }} Update Races</button>
+        </form>
+        <form method="POST" action="{{ url_for('admin.update_drivers') }}" class="action-form">
+          <button type="submit" class="btn btn-primary btn-block">{{ icons.icon('driver') }} Update Drivers</button>
+        </form>
+        <form method="POST" action="{{ url_for('admin.reset_all_points') }}" class="action-form"
+              onsubmit="return confirm('Reset ALL user points to 0? This cannot be undone.');">
+          <button type="submit" class="btn btn-danger btn-block">{{ icons.icon('trash') }} Reset All Points</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cancelled Races -->
+  <div class="card mobile-admin-section">
+    <div class="card-header">
+      <h2 class="card-title">{{ icons.icon('cross') }} Cancelled Races</h2>
+    </div>
+    <div class="card-content">
+      <form method="POST" action="{{ url_for('admin.cancel_race') }}" class="cancel-form mb-16">
+        <div class="form-group">
+          <select name="race_id" class="form-control" required>
+            <option value="" disabled selected>Select race to cancel...</option>
+            {% for race in races %}
+            {% if race.id not in canceled_race_ids %}
+            <option value="{{ race.id }}">R{{ race.round }} — {{ race.name }}</option>
+            {% endif %}
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="btn btn-danger btn-block">{{ icons.icon('cross') }} Cancel Race</button>
+      </form>
+
+      {% if canceled_race_ids|length > 0 %}
+      <div class="mobile-race-list">
+        {% for race in races %}
+        {% if race.id in canceled_race_ids %}
+        <div class="mobile-race-card" data-canceled="true">
+          <div class="mobile-race-header">
+            <span class="race-round-badge">{{ race.round }}</span>
+            <h3 class="mobile-race-title">{{ race.name }}</h3>
+            <span class="canceled-badge">{{ icons.icon('cross') }} Canceled</span>
+          </div>
+          <div class="race-meta-line">
+            <span>{{ icons.icon('globe') }} {{ race.country }}</span>
+            <span>{{ icons.icon('calendar') }} {{ race.sessions[-1].date|date_fmt if race.sessions else race.date|date_fmt }}</span>
+          </div>
+          <div class="race-actions mt-2">
+            <form method="POST" action="{{ url_for('admin.uncancel_race') }}" class="inline-form">
+              <input type="hidden" name="race_id" value="{{ race.id }}" />
+              <button type="submit" class="btn btn-success btn-small">{{ icons.icon('check') }} Reactivate</button>
+            </form>
+          </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-muted text-small">No cancelled races.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% endblock %}

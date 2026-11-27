@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% import '_icons.html' as icons %}
+{% block content %}
+
+<div class="container">
+  {% set back_url = url_for('admin.admin_dashboard') %}
+  {% set title = 'System' %}
+  {% set icon = 'gear' %}
+  {% include '_page_header.html' %}
+
+  <!-- Logs -->
+  <div class="card admin-section">
+    <div class="card-header">
+      <h2 class="card-title">{{ icons.icon('list') }} Logs</h2>
+    </div>
+    <div class="card-content">
+      <div class="mobile-admin-actions">
+        <a href="{{ url_for('admin.view_log', name='app') }}" target="_blank" rel="noopener" class="btn btn-secondary btn-block">{{ icons.icon('list') }} App Log</a>
+        <a href="{{ url_for('admin.view_log', name='events') }}" target="_blank" rel="noopener" class="btn btn-secondary btn-block">{{ icons.icon('clock') }} Event Log</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Events -->
+  <div class="card admin-section">
+    <div class="card-header">
+      <h2 class="card-title">{{ icons.icon('clock') }} Active Events <span class="sessions-count">{{ active_events|length }}</span></h2>
+    </div>
+    <div class="card-content">
+      {% if active_events %}
+      <div class="mobile-race-list">
+        {% for e in active_events %}
+        <div class="mobile-race-card event-card">
+          <div class="mobile-race-header">
+            <span class="event-type-badge">{{ icons.icon(e.icon) }} {{ e.label }}</span>
+            <span class="event-when">{{ e.relative }}</span>
+          </div>
+          <div class="race-meta-line">
+            <span>{{ icons.icon('clock') }} {{ e.trigger_local }}</span>
+            <span class="event-id">{{ e.id }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-muted text-small text-center p-32">No pending events.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/admin_dashboard.js', v=config['STATIC_VERSION']) }}"></script>
+
+{% endblock %}

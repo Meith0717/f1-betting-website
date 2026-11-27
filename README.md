@@ -149,7 +149,10 @@ Race schedule, drivers and results come from the free, open-source **Jolpica F1 
 | GET | `/betting/race/<race_id>` | All bets for one race (back respects origin via `?back=`) | login |
 | GET/POST | `/betting/place/<race_id>`, `/betting/edit/<race_id>`, `/betting/cancel/<race_id>` | Bet management | login |
 | GET | `/profile`, `/profile/delete` | Profile, notifications toggle, account deletion | login |
-| GET | `/admin/` | Admin dashboard | admin |
+| GET | `/admin/` | Admin hub (stats + sub-page menu) | admin |
+| GET | `/admin/races` | Race data management, cancel/reactivate | admin |
+| GET | `/admin/users` | User management & security | admin |
+| GET | `/admin/system` | Logs (open in new tab) + active events | admin |
 | GET | `/admin/logs/<name>` | Raw log file (`app`/`events`) as text/plain, opens in a new tab | admin |
 | GET | `/help`, `/legal-notice` | Help & legal notice | public |
 | GET | `/api/vapid-public-key` | VAPID public key | public |
