@@ -66,6 +66,31 @@
       </form>
     </div>
   </div>
+
+  <div class="card admin-section mt-4">
+    <div class="card-header">
+      <h2 class="card-title">{{ icons.icon('megaphone') }} Invite a Friend</h2>
+    </div>
+    <div class="card-content">
+      <p class="text-small text-muted">
+        Creates a single-use registration link (valid 7 days). If a mail server is configured and an email is given, the link is sent directly.
+      </p>
+      <form method="POST" action="{{ url_for('admin.create_invite') }}" class="invite-form">
+        <div class="form-group">
+          <label for="invite_email" class="form-label">Email (optional)</label>
+          <input type="email" id="invite_email" name="email" class="form-control mobile-input"
+                 placeholder="friend@example.com — leave empty to copy the link" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">{{ icons.icon('megaphone') }} Create Invite Link</button>
+      </form>
+      {% if invite_link %}
+      <div class="form-group mt-4">
+        <label for="invite_link" class="form-label">New invite link</label>
+        <input type="text" id="invite_link" class="form-control mobile-input" value="{{ invite_link }}" readonly onclick="this.select()" />
+      </div>
+      {% endif %}
+    </div>
+  </div>
 </div>
 
 {% endblock %}

@@ -18,3 +18,7 @@ def render(template_name: str, **context) -> str:
 def test_email_html(receiver: str = "") -> str:
     receiver_name = receiver.split("@")[0] if receiver else ""
     return render("mail/test_email.html", receiver_name=receiver_name)
+
+
+def invite_email_html(link: str) -> str:
+    return render("mail/invite_email.html", link=link)
