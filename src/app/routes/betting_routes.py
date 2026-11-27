@@ -129,8 +129,8 @@ def edit_bet(race_id):
     if request.method == "POST":
         bets, fastest_lap = _extract_bet_form()
 
-        bet_service.remove_bet(username, race_id)
-
+        # place_bet overwrites the existing entry — no remove needed (and a
+        # failed validation must not delete the current bet)
         if bet_service.place_bet(username, race_id, bets, fastest_lap):
             flash("Bet updated successfully!", "success")
             return redirect(url_for("main.index"))

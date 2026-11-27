@@ -36,19 +36,34 @@ class JsonStore:
             pass
 
     def load(self) -> Dict[str, Any]:
-        """Load and return the full JSON content. Returns default on error."""
+        """Load and return the full JSON content.
+
+        On a corrupt file, restores from the persistent .bak backup first;
+        only if no backup exists does it fall back to the default.
+        """
         try:
             if not os.path.exists(self.filepath):
                 self._ensure_file()
             with open(self.filepath, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            # Merge defaults for any missing top-level keys
-            for key, value in self.default.items():
-                data.setdefault(key, value)
-            return data
         except (json.JSONDecodeError, IOError) as e:
             logger.error("Error loading %s: %s", self.filepath, e)
-            return dict(self.default)
+            backup_file = self.filepath + ".bak"
+            if os.path.exists(backup_file):
+                try:
+                    shutil.copy2(backup_file, self.filepath)
+                    logger.error("Restored %s from .bak after load error", self.filepath)
+                    with open(self.filepath, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                except Exception as restore_error:
+                    logger.error("Failed to restore %s from backup: %s", self.filepath, restore_error)
+                    return dict(self.default)
+            else:
+                return dict(self.default)
+        # Merge defaults for any missing top-level keys
+        for key, value in self.default.items():
+            data.setdefault(key, value)
+        return data
 
     def save(self, data: Dict[str, Any]) -> None:
         """
@@ -66,10 +81,7 @@ class JsonStore:
                 shutil.copy2(self.filepath, backup_file)
 
             self._atomic_write(data)
-
-            # Remove backup on success
-            if os.path.exists(backup_file):
-                os.remove(backup_file)
+            # Keep the .bak persistent so load() can recover from corruption
 
         except Exception as e:
             logger.error("Error saving %s: %s", self.filepath, e)

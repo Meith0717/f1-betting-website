@@ -6,6 +6,8 @@ Keeps data-shaping logic out of route handlers and templates.
 
 from typing import Dict, Tuple
 
+from .resolution_service import ResolutionService
+
 
 def race_summary(race: Dict) -> Dict:
     """Minimal race dict for bet form templates."""
@@ -58,7 +60,7 @@ def build_betting_dashboard(bet_service, race_manager, resolution_service=None, 
                             "driver_short": short_names.get(r.get("driverId"), r.get("driverId")),
                             "team": r.get("teamId"),
                         }
-                        for r in raw["results"][:3]
+                        for r in ResolutionService.classified_results(raw)[:3]
                     ],
                     "fastest_lap_short": (
                         short_names.get(raw["overall_fastest_lap"]["driverId"])
