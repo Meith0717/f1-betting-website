@@ -7,6 +7,7 @@ additionally tracked by hash in data/invites.json so each link works once.
 
 import hashlib
 import os
+from datetime import datetime, timedelta
 from typing import Dict, Optional
 
 from itsdangerous import URLSafeTimedSerializer
@@ -51,9 +52,25 @@ class InviteService:
             "created_at": payload["created_at"],
             "used": False,
         }
+        self._prune(data["invites"])
         self._store.save(data)
         logger.info("Invite created (email=%s)", email or "-")
         return token
+
+    def _prune(self, invites: Dict[str, Dict]) -> None:
+        """Drop entries older than the token lifetime — their signatures are
+        expired anyway, so they can never validate again (used or not)."""
+        cutoff = timezone_utils.utc_now() - timedelta(seconds=INVITE_MAX_AGE)
+        for h, entry in list(invites.items()):
+            try:
+                created = datetime.fromisoformat(entry.get("created_at", ""))
+                if created.tzinfo is None:
+                    created = created.replace(tzinfo=cutoff.tzinfo)
+                stale = created < cutoff
+            except (ValueError, TypeError):
+                stale = True
+            if stale:
+                del invites[h]
 
     def validate(self, token: str) -> Optional[Dict]:
         """Return the payload if the token is valid and unused, else None."""
