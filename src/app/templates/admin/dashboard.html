@@ -30,38 +30,46 @@
     </div>
   </div>
 
-  <!-- Sub-page menu -->
-  <div class="mobile-race-list">
-    <a href="{{ url_for('admin.admin_races') }}" class="mobile-race-card admin-menu-card">
-      <div class="mobile-race-header">
-        <span class="event-type-badge">{{ icons.icon('calendar') }} Races & Data</span>
-        <span class="event-when">{{ races|length }}</span>
+  <!-- Sub-page table -->
+  <div class="card admin-section">
+    <div class="card-header">
+      <h2 class="card-title">{{ icons.icon('gear') }} Admin Sections</h2>
+    </div>
+    <div class="card-content">
+      <div class="table-responsive">
+        <table class="table table-bordered">
+          <tbody>
+            <tr>
+              <td>
+                <strong>{{ icons.icon('calendar') }} Races & Data</strong><br>
+                <span class="text-muted text-small">{{ races|length }} races · update schedule/drivers, cancel or reactivate</span>
+              </td>
+              <td class="text-center" style="white-space: nowrap;">
+                <a href="{{ url_for('admin.admin_races') }}" class="btn btn-primary btn-small">{{ icons.icon('chevron') }} Open</a>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <strong>{{ icons.icon('user') }} Users & Security</strong><br>
+                <span class="text-muted text-small">{{ users|length }} users · promote/demote, delete, registration password</span>
+              </td>
+              <td class="text-center" style="white-space: nowrap;">
+                <a href="{{ url_for('admin.admin_users') }}" class="btn btn-primary btn-small">{{ icons.icon('chevron') }} Open</a>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <strong>{{ icons.icon('gear') }} System</strong><br>
+                <span class="text-muted text-small">{{ active_event_count }} active events · app/event logs</span>
+              </td>
+              <td class="text-center" style="white-space: nowrap;">
+                <a href="{{ url_for('admin.admin_system') }}" class="btn btn-primary btn-small">{{ icons.icon('chevron') }} Open</a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-      <div class="race-meta-line">
-        <span>Update schedule/drivers, cancel or reactivate races</span>
-        <span>{{ icons.icon('chevron') }}</span>
-      </div>
-    </a>
-    <a href="{{ url_for('admin.admin_users') }}" class="mobile-race-card admin-menu-card">
-      <div class="mobile-race-header">
-        <span class="event-type-badge">{{ icons.icon('user') }} Users & Security</span>
-        <span class="event-when">{{ users|length }}</span>
-      </div>
-      <div class="race-meta-line">
-        <span>Promote/demote, delete users, registration password</span>
-        <span>{{ icons.icon('chevron') }}</span>
-      </div>
-    </a>
-    <a href="{{ url_for('admin.admin_system') }}" class="mobile-race-card admin-menu-card">
-      <div class="mobile-race-header">
-        <span class="event-type-badge">{{ icons.icon('gear') }} System</span>
-        <span class="event-when">{{ active_event_count }} events</span>
-      </div>
-      <div class="race-meta-line">
-        <span>App/event logs and active scheduled events</span>
-        <span>{{ icons.icon('chevron') }}</span>
-      </div>
-    </a>
+    </div>
   </div>
 </div>
 
