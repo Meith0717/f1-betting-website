@@ -78,6 +78,14 @@ def secret_key() -> str:
     return key
 
 
+def public_base_url() -> Optional[str]:
+    """Public base URL of the app (e.g. 'https://f1.example.com') for building
+    absolute links (invite emails). Read from the PUBLIC_BASE_URL env var.
+    Returns None if unset — callers then fall back to url_for(_external=True)."""
+    url = _get("PUBLIC_BASE_URL")
+    return url.rstrip("/") if url else None
+
+
 # -- Timezone ---------------------------------------------------------------
 
 def display_timezone() -> Optional[str]:

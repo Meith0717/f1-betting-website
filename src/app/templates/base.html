@@ -77,14 +77,10 @@
             <span class="nav-text">Logout</span>
           </a>
           {% else %}
-          <!-- Show login/register when no user is logged in -->
+          <!-- Show login when no user is logged in (registration is invite-only) -->
           <a href="{{ url_for('main.index') }}" class="nav-link login-link {% if request.endpoint == 'main.index' %}active{% endif %}" title="Login">
             <span class="nav-icon">{{ icons.icon('key') }}</span>
             <span class="nav-text">Login</span>
-          </a>
-          <a href="{{ url_for('auth.register') }}" class="nav-link register-link {% if request.endpoint == 'auth.register' %}active{% endif %}" title="Register">
-            <span class="nav-icon">{{ icons.icon('user') }}</span>
-            <span class="nav-text">Register</span>
           </a>
           {% endif %}
         </div>

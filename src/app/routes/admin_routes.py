@@ -3,6 +3,7 @@ from flask import (
     session, flash,
 )
 from ..auth_decorators import admin_required
+from ..core import config
 from ..core.logger import get_logger, get_log_file_path, get_event_log_file_path
 from ..race_data_manager import race_data_manager
 from ..event_manager import event_manager
@@ -172,7 +173,11 @@ def create_invite():
     """Create a single-use invite link; optionally email it to the invitee."""
     email = request.form.get("email", "").strip()
     token = invite_service.create(email)
-    link = url_for("auth.invite", token=token, _external=True)
+    base_url = config.public_base_url()
+    if base_url:
+        link = f"{base_url}{url_for('auth.invite', token=token)}"
+    else:
+        link = url_for("auth.invite", token=token, _external=True)
     if email and mail_service.is_configured():
         result = mail_service.send(
             email,

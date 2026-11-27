@@ -17,6 +17,8 @@ services:
       # IANA timezone used to display race/session times (container OS zone is UTC).
       # Change to your own zone, e.g. Europe/Paris.
       - APP_TIMEZONE=Europe/Luxembourg
+      # Public HTTPS URL — used for absolute invite links in emails/admin UI.
+      # - PUBLIC_BASE_URL=https://f1.example.com
     restart: unless-stopped
 
 volumes:

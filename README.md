@@ -42,6 +42,7 @@ docker compose up -d --build     # builds and starts on port 8080
 - VAPID keys are read from `.env` at the repo root (copied into the image at build time). Override with `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` environment variables in `docker-compose.yml` if preferred.
 - `APP_TIMEZONE` in `docker-compose.yml` sets the server timezone used for the maintenance-job schedule (00:00/12:00, Monday refresh) and the weekend-overview timing. Session times shown to users are rendered in each browser's own timezone.
 - SMTP for invite/test emails can be set via `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_USE_TLS` env vars (the admin mail page stores settings in `mail_config.json`, which takes precedence).
+- Set `PUBLIC_BASE_URL=https://your-public-host` so invite links in emails/admin UI use the public HTTPS URL instead of the container's internal one (the WSGI entry also applies `ProxyFix` for one proxy hop).
 - Put the container behind a **reverse proxy with HTTPS** — required for push notifications. Then open `https://your-host/`.
 
 ### Local testing / debugging only — `src/build.sh`
@@ -127,7 +128,7 @@ JSON file storage in `src/app/data/` (atomic writes with backup/restore, mode 06
 cd src
 ./build.sh                 # or: python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-python -m pytest tests/    # 20 tests; singleton stores are redirected to temp files, real data is never touched
+python -m pytest tests/    # 32 tests; singleton stores are redirected to temp files, real data is never touched
 ```
 
 ### Code Style
