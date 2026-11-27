@@ -115,10 +115,19 @@ def admin_users():
 @admin_bp.route("/system")
 @admin_required
 def admin_system():
-    """Admin sub-page: logs, active events and mail server settings."""
+    """Admin sub-page: logs and active events."""
     return render_template(
         "admin/system.html",
         active_events=_event_display_entries(),
+    )
+
+
+@admin_bp.route("/mail")
+@admin_required
+def admin_mail():
+    """Admin sub-page: mail server settings + test email."""
+    return render_template(
+        "admin/mail.html",
         mail_config=mail_service.get_masked(),
     )
 
@@ -131,7 +140,7 @@ def save_mail_settings():
         port = int(request.form.get("port", "587"))
     except ValueError:
         flash("Port must be a number", "error")
-        return redirect(url_for("admin.admin_system"))
+        return redirect(url_for("admin.admin_mail"))
     mail_service.save(
         host=request.form.get("host", ""),
         port=port,
@@ -141,7 +150,7 @@ def save_mail_settings():
         use_tls=bool(request.form.get("use_tls")),
     )
     flash("Mail server settings saved", "success")
-    return redirect(url_for("admin.admin_system"))
+    return redirect(url_for("admin.admin_mail"))
 
 
 @admin_bp.route("/mail-test", methods=["POST"])
@@ -154,7 +163,7 @@ def send_test_mail():
         flash(f"Test email sent to {receiver}", "success")
     else:
         flash(f"Failed to send test email: {result['error']}", "error")
-    return redirect(url_for("admin.admin_system"))
+    return redirect(url_for("admin.admin_mail"))
 
 
 @admin_bp.route("/users/<username>/promote", methods=["POST"])
