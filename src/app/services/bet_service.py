@@ -117,7 +117,9 @@ class BetService:
             return False
 
         del race_entry["user_bets"][username]
-        if not race_entry["user_bets"]:
+        # Only drop the race entry while it is still active — never delete
+        # closed/resolved history
+        if not race_entry["user_bets"] and race_entry.get("status") == "active":
             del data["race_bets"][race_id]
 
         self.save_all(data)

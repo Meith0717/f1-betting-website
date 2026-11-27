@@ -167,6 +167,17 @@ class ResolutionService:
         except (TypeError, ValueError):
             return None
 
+    @classmethod
+    def classified_results(cls, results: Optional[Dict]) -> List[Dict]:
+        """Classified finishers sorted by numeric position (NC/DNF skipped).
+
+        Never trust the raw array order of API results.
+        """
+        return sorted(
+            (r for r in (results or {}).get("results", []) if cls._position(r) is not None),
+            key=cls._position,
+        )
+
     def resolve_from_api(self, race_id: str) -> bool:
         """Resolve a race using F1 API results."""
         results = self.get_results(race_id)
@@ -174,13 +185,7 @@ class ResolutionService:
             logger.error("Insufficient results for %s", race_id)
             return False
 
-        # Classified finishers only, sorted by position — never trust raw array
-        # order, and skip NC/DNF entries even if they appear early
-        classified = sorted(
-            (r for r in results["results"] if self._position(r) is not None),
-            key=self._position,
-        )
-        top3 = [r["driverId"] for r in classified[:3] if r.get("driverId")]
+        top3 = [r["driverId"] for r in self.classified_results(results)[:3] if r.get("driverId")]
         if len(top3) < 3:
             return False
 
