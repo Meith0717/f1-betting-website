@@ -17,6 +17,12 @@ from ..timezone_utils import timezone_utils
 
 logger = get_logger(__name__)
 
+# Legacy API driverIds mapped to the ids the current API (and drivers.json) use.
+# Cached results fetched earlier may still carry the old ids.
+DRIVER_ID_ALIASES = {
+    "lindblad": "arvid_lindblad",
+}
+
 
 class ResolutionService:
     """Resolves races and awards points to users."""
@@ -156,8 +162,25 @@ class ResolutionService:
         """Get cached results, or fetch from API if not cached (or cache is an error)."""
         cached = self._cache.load().get(race_id)
         if cached and cached.get("results"):
-            return cached
+            return self._normalize_driver_ids(cached)
         return self.fetch_from_api(race_id)
+
+    @staticmethod
+    def _normalize_driver_ids(results: Dict) -> Dict:
+        """Map legacy driverIds to the current canonical ones (see DRIVER_ID_ALIASES)."""
+        changed = False
+        for r in results.get("results", []):
+            old = r.get("driverId")
+            if old in DRIVER_ID_ALIASES:
+                r["driverId"] = DRIVER_ID_ALIASES[old]
+                changed = True
+        fl = results.get("overall_fastest_lap") or {}
+        if fl.get("driverId") in DRIVER_ID_ALIASES:
+            fl["driverId"] = DRIVER_ID_ALIASES[fl["driverId"]]
+            changed = True
+        if changed:
+            logger.info("Normalized legacy driverIds in cached results")
+        return results
 
     @staticmethod
     def _position(r: Dict):

@@ -138,7 +138,7 @@ python -m pytest tests/    # 32 tests; singleton stores are redirected to temp f
 - Unified logging level via `LOG_LEVEL` env var (default INFO); rotating logs at `instance/logs/app.log` and `instance/logs/events.log`
 
 ### External Data
-Race schedule, drivers and results come from the free, open-source **Jolpica F1 API** (`api.jolpi.ca`, Ergast-compatible). The schedule and drivers refresh automatically once a week (Mondays 00:00 server time); admins can also trigger "Update Races" / "Update Drivers" manually, and resolve a race via API from the betting pages.
+Race schedule, drivers and results come from the free, open-source **Jolpica F1 API** (`api.jolpi.ca`, Ergast-compatible). Note: the API's `drivers.json` endpoint alone is incomplete (it omits some current drivers), so the driver list is built by merging it with the driver standings (which use the canonical driverIds from race results); cached results with legacy driverIds are normalized on read. The schedule and drivers refresh automatically once a week (Mondays 00:00 server time); admins can also trigger "Update Races" / "Update Drivers" manually, and resolve a race via API from the betting pages.
 
 ---
 

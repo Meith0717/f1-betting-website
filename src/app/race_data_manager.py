@@ -286,26 +286,43 @@ class RaceDataManager:
                 .get("StandingsLists", [{}])[0]
                 .get("DriverStandings", [])
             )
-            team_map = {
-                s["Driver"]["driverId"]: s["Constructors"][0]["constructorId"]
-                for s in standings
-                if s.get("Constructors")
-            }
-
-            out = []
-            for d in drivers:
-                out.append({
-                    "driverId": d.get("driverId"),
-                    "name": d.get("givenName", ""),
-                    "surname": d.get("familyName", ""),
-                    "shortName": d.get("code", ""),
-                    "number": d.get("permanentNumber", "N/A"),
-                    "teamId": team_map.get(d.get("driverId"), "Unknown"),
-                })
-            return {"drivers": out}
+            return {"drivers": self._merge_driver_lists(drivers, standings)}
         except Exception as e:
             logger.error("Error fetching drivers from API: %s", e)
             return None
+
+    @staticmethod
+    def _merge_driver_lists(drivers: List[Dict], standings: List[Dict]) -> List[Dict]:
+        """Merge the API driver table with the driver standings.
+
+        The DriverTable endpoint alone is unreliable: it omits some current
+        race drivers (e.g. max_verstappen) while listing reserve/test drivers.
+        The standings carry the canonical driverIds used in race results plus
+        the team, so they are the base; DriverTable-only entries are appended
+        with team "Unknown".
+        """
+        def entry(d: Dict, team_id: str) -> Dict:
+            return {
+                "driverId": d.get("driverId"),
+                "name": d.get("givenName", ""),
+                "surname": d.get("familyName", ""),
+                "shortName": d.get("code", ""),
+                "number": d.get("permanentNumber", "N/A"),
+                "teamId": team_id,
+            }
+
+        out = []
+        seen = set()
+        for s in standings:
+            d = s.get("Driver", {})
+            team = s["Constructors"][0]["constructorId"] if s.get("Constructors") else "Unknown"
+            out.append(entry(d, team))
+            seen.add(d.get("driverId"))
+        for d in drivers:
+            if d.get("driverId") not in seen:
+                out.append(entry(d, "Unknown"))
+                seen.add(d.get("driverId"))
+        return out
 
     def update_drivers_from_api(self) -> bool:
         api_data = self.fetch_drivers_api_data()
