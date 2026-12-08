@@ -38,7 +38,15 @@ cd f1-betting-website
 docker compose up -d --build     # builds and starts on port 8080
 ```
 
-- Data (`src/app/data/`) and runtime state (`src/instance/` — logs + secret key) are Docker volumes (`f1-data`, `f1-instance`) and persist across restarts. They are excluded from the image via `.dockerignore` (including `data/backup/`), so no user data is ever baked in.
+- Data and runtime state are **bind mounts into the repo folder** (`./data` → `/app/src/app/data`, `./instance` → `/app/src/instance`), so the files are directly visible, editable and backable-up in your filesystem (no named volumes hidden in the Docker Desktop VM). They are gitignored and excluded from the image via `.dockerignore`, so no user data is ever committed or baked in.
+- Backup = copy `./data/` and `./instance/`. To migrate an existing deployment from named volumes:
+  ```bash
+  docker compose down
+  docker run --rm -v f1-data:/from -v "$(pwd)/data:/to" alpine sh -c 'cp -a /from/. /to/'
+  docker run --rm -v f1-instance:/from -v "$(pwd)/instance:/to" alpine sh -c 'cp -a /from/. /to/'
+  docker compose up -d --build
+  docker volume rm f1-data f1-instance   # optional, once verified
+  ```
 - VAPID keys are read from `.env` at the repo root (copied into the image at build time; the `COPY .env*` wildcard keeps the build working when it's absent). Alternatively mount it at runtime via `env_file` in `docker-compose.yml`, or set `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` env vars.
 - The container runs as a non-root user (`app`, uid 1000) and has a `HEALTHCHECK` hitting `/` every 30s.
 - `APP_TIMEZONE` in `docker-compose.yml` sets the server timezone used for the maintenance-job schedule (00:00/12:00, Monday refresh) and the weekend-overview timing. Session times shown to users are rendered in each browser's own timezone.
@@ -80,11 +88,12 @@ chmod +x build.sh
 │   │   ├── push_manager.py       # Web Push subscriptions & sending
 │   │   ├── event_manager.py      # background event scheduler: race notifications, resolve attempts, 12h maintenance job, weekly refresh
 │   │   ├── timezone_utils.py, auth_decorators.py
-│   │   ├── data/                 # races.json, users.json, bets.json, drivers.json, race_results.json, ... (volume)
+│   │   ├── data/                 # dev-time JSON stores (gitignored; production uses ./data bind mount)
 │   │   ├── static/               # css/ (design system), js/, icons/, sw.js, manifest.json
 │   │   └── templates/            # base, welcome, overview, leaderboard, races, betting/*, admin/*, user/*, _icons.html, _page_header.html
 │   └── tests/                    # pytest suite (isolated from real data via temp files)
-└── instance/                     # logs/ + .secret_key (volume)
+├── data/                         # production JSON stores (bind-mounted into the container; gitignored)
+└── instance/                     # production logs/ + .secret_key (bind-mounted; gitignored)
 ```
 
 ---
@@ -118,7 +127,7 @@ JSON file storage in `src/app/data/` (atomic writes with backup/restore, mode 06
 - `mail_config.json` — SMTP settings (password stored locally, masked in the UI)
 - `invites.json` — issued invite tokens (sha256 hashes) with used-flag
 
-`src/app/data/` and `instance/` are gitignored / Docker volumes — never commit real user data.
+`src/app/data/`, `data/` and `instance/` are gitignored — never commit real user data. In production the container bind-mounts `./data` and `./instance` from the repo root.
 
 ---
 

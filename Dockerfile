@@ -27,9 +27,10 @@ RUN useradd --create-home --uid 1000 app \
     && chown -R app:app /app/src/app/data /app/src/instance /app/src
 USER app
 
-# Data (JSON stores) and instance (logs, secret key) are volumes —
-# mount them to persist across container restarts:
-#   -v f1-data:/app/src/app/data -v f1-instance:/app/src/instance
+# Data (JSON stores) and instance (logs, secret key) live outside the
+# container layer. docker-compose.yml bind-mounts them from ./data and
+# ./instance in the repo; the VOLUME fallback covers plain `docker run`:
+#   -v $(pwd)/data:/app/src/app/data -v $(pwd)/instance:/app/src/instance
 VOLUME ["/app/src/app/data", "/app/src/instance"]
 
 EXPOSE 8080

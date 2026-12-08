@@ -73,6 +73,8 @@ src/tests/test_data/
 
 # Application data directory
 src/app/data/
+# Docker bind-mount data (production data lives in ./data and ./instance)
+/data/
 # Push notification subscriptions
 src/app/data/push_subscriptions.json
 

@@ -5,8 +5,11 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      - f1-data:/app/src/app/data
-      - f1-instance:/app/src/instance
+      # Bind mounts into the repo folder — the data files are directly
+      # visible/editable/backable-up in your filesystem (Docker Desktop),
+      # not hidden inside a named volume in the VM disk.
+      - ./data:/app/src/app/data
+      - ./instance:/app/src/instance
     # Alternative to baking .env into the image: mount it at runtime instead.
     # env_file:
     #   - path: .env
@@ -24,7 +27,3 @@ services:
       # Public HTTPS URL — used for absolute invite links in emails/admin UI.
       # - PUBLIC_BASE_URL=https://f1.example.com
     restart: unless-stopped
-
-volumes:
-  f1-data:
-  f1-instance:
