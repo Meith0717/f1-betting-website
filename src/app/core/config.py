@@ -9,6 +9,10 @@ import os
 from typing import Optional, Tuple
 
 _PROJECT_ROOT = os.path.join(os.path.dirname(__file__), "..", "..", "..")
+# Runtime state (logs, .secret_key) lives in <src>/instance — NOT the repo-root
+# instance/. In Docker the code sits at /app/src/app, so this resolves to
+# /app/src/instance, which is exactly where docker-compose bind-mounts ./instance.
+_INSTANCE_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "instance")
 
 
 def _read_env_file() -> dict:
@@ -63,7 +67,7 @@ def secret_key() -> str:
     key = _get("SECRET_KEY")
     if key:
         return key
-    key_file = os.path.join(_PROJECT_ROOT, "instance", ".secret_key")
+    key_file = os.path.join(_INSTANCE_DIR, ".secret_key")
     if os.path.exists(key_file):
         with open(key_file) as f:
             key = f.read().strip()

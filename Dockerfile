@@ -7,6 +7,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# Non-root user first, so later COPY --chown=app:app can reference it
+RUN useradd --create-home --uid 1000 app \
+    && mkdir -p /app/src/app/data /app/src/instance
+
 # Install dependencies first for better layer caching
 COPY src/requirements.txt /app/src/requirements.txt
 RUN pip install --no-cache-dir -r /app/src/requirements.txt
@@ -15,16 +19,15 @@ RUN pip install --no-cache-dir -r /app/src/requirements.txt
 COPY src/ /app/src/
 # Optional: .env is gitignored, so it may not exist on a fresh clone —
 # the wildcard keeps the build working without it (pass env vars via
-# docker-compose instead in that case).
-COPY .env* /app/
+# docker-compose instead in that case). Must be readable by the non-root
+# app user (0644), hence --chown/--chmod.
+COPY --chown=app:app --chmod=644 .env* /app/
 
 WORKDIR /app/src
 
-# Run as non-root; data/instance dirs are chowned so the named volumes
-# (initialized from the image on first mount) are writable.
-RUN useradd --create-home --uid 1000 app \
-    && mkdir -p /app/src/app/data /app/src/instance \
-    && chown -R app:app /app/src/app/data /app/src/instance /app/src
+# Give the app user ownership of source + data/instance dirs so the
+# bind-mounted volumes (initialized from the image on first mount) are writable.
+RUN chown -R app:app /app/src
 USER app
 
 # Data (JSON stores) and instance (logs, secret key) live outside the
