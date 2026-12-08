@@ -4,8 +4,11 @@ src/.venv
 __pycache__
 *.pyc
 .pytest_cache
+# Never bake data or runtime state into the image — they are volumes.
+# (Whole directories, so backup/ subfolders with user data are excluded too.)
+src/app/data
 src/instance
-src/app/data/*.json
-src/app/data/*.bak
+src/tests
 node_modules
 *.log
+*.md

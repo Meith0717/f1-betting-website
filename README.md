@@ -38,8 +38,9 @@ cd f1-betting-website
 docker compose up -d --build     # builds and starts on port 8080
 ```
 
-- Data (`src/app/data/`) and runtime state (`src/instance/` — logs + secret key) are Docker volumes (`f1-data`, `f1-instance`) and persist across restarts.
-- VAPID keys are read from `.env` at the repo root (copied into the image at build time). Override with `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` environment variables in `docker-compose.yml` if preferred.
+- Data (`src/app/data/`) and runtime state (`src/instance/` — logs + secret key) are Docker volumes (`f1-data`, `f1-instance`) and persist across restarts. They are excluded from the image via `.dockerignore` (including `data/backup/`), so no user data is ever baked in.
+- VAPID keys are read from `.env` at the repo root (copied into the image at build time; the `COPY .env*` wildcard keeps the build working when it's absent). Alternatively mount it at runtime via `env_file` in `docker-compose.yml`, or set `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` env vars.
+- The container runs as a non-root user (`app`, uid 1000) and has a `HEALTHCHECK` hitting `/` every 30s.
 - `APP_TIMEZONE` in `docker-compose.yml` sets the server timezone used for the maintenance-job schedule (00:00/12:00, Monday refresh) and the weekend-overview timing. Session times shown to users are rendered in each browser's own timezone.
 - SMTP for invite/test emails can be set via `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_USE_TLS` env vars (the admin mail page stores settings in `mail_config.json`, which takes precedence).
 - Set `PUBLIC_BASE_URL=https://your-public-host` so invite links in emails/admin UI use the public HTTPS URL instead of the container's internal one (the WSGI entry also applies `ProxyFix` for one proxy hop).

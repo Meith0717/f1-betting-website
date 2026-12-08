@@ -7,6 +7,10 @@ services:
     volumes:
       - f1-data:/app/src/app/data
       - f1-instance:/app/src/instance
+    # Alternative to baking .env into the image: mount it at runtime instead.
+    # env_file:
+    #   - path: .env
+    #     required: false
     environment:
       # VAPID keys are read from /app/.env (copied at build time);
       # override here if you prefer env vars:
