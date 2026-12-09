@@ -118,6 +118,7 @@ def admin_races():
         canceled_race_ids=race_data_manager.get_canceled_race_ids(),
         season_over=race_data_manager.is_season_over(),
         season_year=race_data_manager.get_season_year(),
+        archived_seasons=bet_service.list_archived_seasons(),
     )
 
 
@@ -301,6 +302,20 @@ def recalculate_points():
     count = resolution_service.recalculate_all()
     flash(f"Recalculated points for {count} races from stored results", "success")
     return redirect(url_for("main.leaderboard"))
+
+
+@admin_bp.route("/archive-season", methods=["POST"])
+@admin_required
+def archive_season():
+    """Manually archive the current season's bets and reset the bets store
+    (normally done automatically by the weekly refresh when a new season
+    is detected)."""
+    year = race_data_manager.get_season_year() or "unknown"
+    if bet_service.archive_and_reset(year):
+        flash(f"Season {year} archived and bets reset — new season starts at 0", "success")
+    else:
+        flash("No bets to archive", "info")
+    return redirect(url_for("admin.admin_races"))
 
 
 @admin_bp.route("/update-races", methods=["POST"])

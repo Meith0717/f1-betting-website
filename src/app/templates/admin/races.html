@@ -33,7 +33,14 @@
         <form method="POST" action="{{ url_for('admin.update_drivers') }}" class="action-form">
           <button type="submit" class="btn btn-primary btn-block">{{ icons.icon('driver') }} Update Drivers</button>
         </form>
+        <form method="POST" action="{{ url_for('admin.archive_season') }}" class="action-form"
+              onsubmit="return confirm('Archive the current season\'s bets and reset them? This starts a fresh season at 0 points.');">
+          <button type="submit" class="btn btn-secondary btn-block">{{ icons.icon('flag') }} Archive season &amp; reset bets</button>
+        </form>
       </div>
+      {% if archived_seasons %}
+      <p class="text-muted text-small mt-6">Archived seasons: {{ archived_seasons|join(', ') }} (stored in the 'archive' store, never read by the app)</p>
+      {% endif %}
     </div>
   </div>
 

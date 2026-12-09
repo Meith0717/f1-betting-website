@@ -81,3 +81,18 @@ def test_maintenance_job_idles_when_season_over(app):
         assert event_manager.list_events() == []
         race_data_manager.save_races({"races": []})
         bet_service.save_all({"race_bets": {}, "metadata": {}})
+
+
+def test_archive_and_reset_on_new_season(app):
+    """New season: bets are archived under the old year and the store resets."""
+    from app.services import bet_service
+
+    with app.app_context():
+        bet_service.save_all({"race_bets": {}, "metadata": {}})
+        bet_service.place_bet("u1", "abu_dhabi_2026", ["ver", "ham", "lec"], "ver")
+        assert bet_service.archive_and_reset("2026") is True
+        assert bet_service.load_all()["race_bets"] == {}
+        assert bet_service.list_archived_seasons() == ["2026"]
+        # archive holds the old doc; nothing to archive anymore
+        assert bet_service.archive_and_reset("2026") is False
+        bet_service.save_all({"race_bets": {}, "metadata": {}})

@@ -288,10 +288,15 @@ class EventManager:
 
         logger.info("Running weekly refresh")
         was_season_over = race_data_manager.is_season_over()
+        old_season_year = race_data_manager.get_season_year() if was_season_over else None
         if race_data_manager.update_races_from_api():
             logger.info("Race schedule refreshed from F1 API")
             if was_season_over and not race_data_manager.is_season_over():
                 logger.info("New season detected — upcoming races found, maintenance job resumes scheduling")
+                if old_season_year:
+                    from .services import bet_service
+                    if bet_service.archive_and_reset(old_season_year):
+                        logger.info("Archived %s bets; new season starts with a clean bets store", old_season_year)
         if race_data_manager.update_drivers_from_api():
             logger.info("Drivers refreshed from F1 API")
             resolution_service.refresh_driver_teams()

@@ -36,6 +36,33 @@ class BetService:
             },
         )
         self._race_manager = race_manager  # injected to avoid circular import
+        # Write-only archive of past seasons' bets (one JSON doc per year).
+        # Never read by app logic — just a safety copy, no migration burden.
+        self._archive_store = SqliteStore("archive", default={})
+
+    def archive_and_reset(self, season_year: str) -> bool:
+        """Move the current bets doc into the archive store under the season
+        year and reset bets to empty. Returns False when there is nothing to
+        archive. Archived data is never read back by the app."""
+        data = self.load_all()
+        if not data.get("race_bets"):
+            return False
+        archive = self._archive_store.load()
+        archive[str(season_year)] = data
+        self._archive_store.save(archive)
+        self.save_all({
+            "race_bets": {},
+            "metadata": {
+                "created_at": timezone_utils.now_iso(),
+                "version": "1.0",
+                "archived_season": str(season_year),
+            },
+        })
+        logger.info("Archived %s season bets and reset the bets store", season_year)
+        return True
+
+    def list_archived_seasons(self) -> list:
+        return sorted(self._archive_store.load().keys())
 
     def set_race_manager(self, race_manager) -> None:
         """Inject the race manager (called after both are constructed)."""
