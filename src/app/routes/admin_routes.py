@@ -118,7 +118,6 @@ def admin_races():
         canceled_race_ids=race_data_manager.get_canceled_race_ids(),
         season_over=race_data_manager.is_season_over(),
         season_year=race_data_manager.get_season_year(),
-        archived_seasons=bet_service.list_archived_seasons(),
     )
 
 
