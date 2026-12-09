@@ -37,3 +37,30 @@ def test_season_over_derived(app):
         assert race_data_manager.get_season_year() == "2026"
 
         race_data_manager.save_races({"races": []})
+
+
+def _api_season(season, round_num=1, name="Bahrain Grand Prix", date=None):
+    return {"MRData": {"RaceTable": {"Races": [{
+        "season": str(season), "round": str(round_num), "raceName": name,
+        "date": date or f"{season}-03-01", "time": "15:00:00Z",
+        "Circuit": {"circuitName": "Sakhir", "Location": {"locality": "Sakhir", "country": "Bahrain"}},
+    }]}}}
+
+
+def test_race_ids_not_reused_across_seasons(app):
+    """Regression: id reuse must be scoped to (season, round) — a new season
+    gets fresh *_<year> ids, otherwise its races would collide with last
+    season's resolved pools."""
+    with app.app_context():
+        race_data_manager.save_races({"races": [{
+            "id": "bahrain_2026", "name": "Bahrain Grand Prix", "round": 1,
+            "date": "2026-03-01", "time": "15:00:00Z", "sessions": [],
+        }]})
+        # same-season refresh keeps the id
+        out = race_data_manager.transform_api_data(_api_season(2026))
+        assert out["races"][0]["id"] == "bahrain_2026"
+        # new season must NOT reuse it
+        out27 = race_data_manager.transform_api_data(_api_season(2027, date="2027-03-07"))
+        assert out27["races"][0]["id"] != "bahrain_2026"
+        assert out27["races"][0]["id"].endswith("_2027")
+        race_data_manager.save_races({"races": []})

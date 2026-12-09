@@ -220,11 +220,13 @@ class RaceDataManager:
     def transform_api_data(self, api_data: Dict) -> Dict:
         """Transform Ergast-format season schedule into our race format.
 
-        Reuses existing race IDs (matched by season+round) so stored bets
-        keep pointing at the right race across API updates.
+        Reuses existing race IDs (matched by season+round, season taken from the
+        stored race date) so stored bets keep pointing at the right race across
+        API updates — but a NEW season must get fresh ids, never reuse last
+        season's (their pools are already resolved).
         """
         existing = {
-            (r.get("round")): r.get("id")
+            (r.get("round"), str(r.get("date", ""))[:4]): r.get("id")
             for r in self.get_all_races()
         }
         races = []
@@ -257,7 +259,7 @@ class RaceDataManager:
             round_num = int(api_race.get("round", 0))
 
             races.append({
-                "id": existing.get(round_num) or f"{slug}_{season}",
+                "id": existing.get((round_num, season)) or f"{slug}_{season}",
                 "name": api_race.get("raceName"),
                 "country": location.get("country", "Unknown"),
                 "circuit": circuit.get("circuitName", "Unknown"),
