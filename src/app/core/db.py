@@ -77,7 +77,11 @@ def _normalize_legacy_shapes(data_dir: str, db: "Database", imported: Dict[str, 
     if "bets" in imported:
         bets = db.load_doc("bets")
         teams = {}
+        # drivers.json may already be renamed to .migrated (import renames each
+        # file right after importing it, normalization runs afterwards)
         drivers_path = os.path.join(data_dir, "drivers.json")
+        if not os.path.exists(drivers_path):
+            drivers_path += ".migrated"
         if os.path.exists(drivers_path):
             for d in JsonStore(drivers_path).load().get("drivers", []):
                 if d.get("driverId"):
@@ -241,8 +245,12 @@ def migrate_json_to_db(data_dir: str = None, db: Database = None) -> Dict[str, i
         data = JsonStore(path).load()  # tolerates a corrupt file via its .bak
         db.save_doc(store_name, data)
         imported[store_name] = len(data) if isinstance(data, dict) else 0
+        # Rename after a successful import so the legacy file can never be
+        # re-imported (e.g. if the store row is ever deleted) — the has_doc
+        # guard already prevents this, this makes it structural.
+        os.rename(path, path + ".migrated")
         logger.info(
-            "Migrated %s into store '%s' (%d top-level keys)",
+            "Migrated %s into store '%s' (%d top-level keys), renamed to .migrated",
             path, store_name, imported[store_name],
         )
     if imported:

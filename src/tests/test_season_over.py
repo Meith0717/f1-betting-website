@@ -96,6 +96,7 @@ def test_archive_and_reset_on_new_season(app):
         # archive holds the old doc; nothing to archive anymore
         assert bet_service.archive_and_reset("2026") is False
         bet_service.save_all({"race_bets": {}, "metadata": {}})
+        bet_service._archive_store.save({})
 
 
 def test_close_expired_with_empty_bets_store(app):
@@ -107,4 +108,35 @@ def test_close_expired_with_empty_bets_store(app):
         race_data_manager.save_races({"races": [_race("abu_dhabi_2026", -5)]})
         bet_service.save_all({"race_bets": {}, "metadata": {}})
         assert bet_service.check_and_close_expired() >= 0  # no AttributeError
+        race_data_manager.save_races({"races": []})
+
+
+def test_archive_never_overwrites_existing_season(app):
+    """Regression: a second archive_and_reset for the same year must NOT
+    overwrite the real archived data with freshly created empty pools."""
+    from app.services import bet_service
+
+    with app.app_context():
+        bet_service.save_all({"race_bets": {}, "metadata": {}})
+        bet_service.place_bet("u1", "abu_dhabi_2026", ["ver", "ham", "lec"], "ver")
+        assert bet_service.archive_and_reset("2026") is True
+        # simulate maintenance creating empty pools, then archiving again
+        bet_service.save_all({"race_bets": {"x_2026:Race": {"status": "closed", "user_bets": {}}}, "metadata": {}})
+        assert bet_service.archive_and_reset("2026") is False
+        arch = bet_service._archive_store.load()["2026"]
+        assert "abu_dhabi_2026:Race" in arch["race_bets"]  # original data intact
+        assert "x_2026:Race" not in arch["race_bets"]
+        bet_service.save_all({"race_bets": {}, "metadata": {}})
+        bet_service._archive_store.save({})
+
+
+def test_no_empty_pools_created_at_season_end(app):
+    """At season end, check_and_close_expired must not create empty pools."""
+    from app.services import bet_service
+
+    with app.app_context():
+        race_data_manager.save_races({"races": [_race("abu_dhabi_2026", -5)]})
+        bet_service.save_all({"race_bets": {}, "metadata": {}})
+        assert bet_service.check_and_close_expired() == 0
+        assert bet_service.load_all()["race_bets"] == {}
         race_data_manager.save_races({"races": []})

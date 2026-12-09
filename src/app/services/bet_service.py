@@ -48,6 +48,11 @@ class BetService:
         if not data.get("race_bets"):
             return False
         archive = self._archive_store.load()
+        if str(season_year) in archive:
+            # Never overwrite an existing archive — a second call would replace
+            # the real archived season with freshly created empty pools.
+            logger.warning("Archive for season %s already exists — refusing to overwrite", season_year)
+            return False
         archive[str(season_year)] = data
         self._archive_store.save(archive)
         self.save_all({
@@ -238,6 +243,9 @@ class BetService:
     def check_and_close_expired(self) -> int:
         """Auto-close bets for all races that have started. Returns count closed."""
         if not self._race_manager:
+            return 0
+        if self._race_manager.is_season_over():
+            # Off-season: don't create empty closed pools for past races
             return 0
 
         data = self.load_all()
