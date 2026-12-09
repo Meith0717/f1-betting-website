@@ -37,7 +37,6 @@ LEGACY_FILES = {
     "bets.json": "bets",
     "invites.json": "invites",
     "mail_config.json": "mail_config",
-    "push_subscriptions.json": "push_subscriptions",
     "races.json": "races",
     "canceled.json": "canceled",
     "drivers.json": "drivers",

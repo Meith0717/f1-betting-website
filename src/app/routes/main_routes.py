@@ -170,8 +170,7 @@ def delete_account():
         flash("Cannot delete the last admin account", "error")
         return redirect(url_for("main.profile"))
 
-    from ..push_manager import push_manager
-    push_manager.remove_all_subscriptions(username)
+    # Push subscriptions live on the user document, so they are deleted with it
     bet_service.remove_user_bets(username)
     user_service.delete(username)
     session.pop("username", None)

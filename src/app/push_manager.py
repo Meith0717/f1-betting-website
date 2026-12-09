@@ -1,14 +1,17 @@
 """
 Push Notification Manager for F1 Betting Website.
-Manages Web Push subscriptions stored in the SQLite 'push_subscriptions' store.
+Manages Web Push subscriptions — stored inside the SQLite 'users' store,
+on each user document:
 
-Document structure:
 {
-  "subscriptions": {
-    "username1": [
-      {"endpoint": "...", "p256dh": "...", "auth": "..."},
-      ...
-    ]
+  "users": {
+    "username1": {
+      ...,
+      "push_subscriptions": [
+        {"endpoint": "...", "p256dh": "...", "auth": "..."},
+        ...
+      ]
+    }
   }
 }
 """
@@ -35,20 +38,13 @@ class PushManager:
     """Manager for Web Push subscriptions stored in SQLite."""
 
     def __init__(self, store: SqliteStore = None):
-        self._store = store or SqliteStore(
-            "push_subscriptions",
-            default={
-                "subscriptions": {},
-                "metadata": {
-                    "created_at": timezone_utils.now_iso(),
-                    "version": "1.0",
-                },
-            },
-        )
+        # Shares the 'users' store with user_service (same store name = same
+        # SQLite row) — subscriptions live on the user document itself.
+        self._store = store or SqliteStore("users", default={"users": {}})
 
     def _load(self) -> Dict:
         data = self._store.load()
-        data.setdefault("subscriptions", {})
+        data.setdefault("users", {})
         return data
 
     def _save(self, data: Dict) -> None:
@@ -57,10 +53,11 @@ class PushManager:
     # -- Subscription CRUD --------------------------------------------------
 
     def add_subscription(self, username: str, endpoint: str, p256dh: str, auth: str) -> bool:
-        """Add or update a push subscription for a user."""
+        """Add or update a push subscription on the user's document."""
         try:
             data = self._load()
-            subs = data["subscriptions"].setdefault(username, [])
+            user = data["users"].setdefault(username, {})
+            subs = user.setdefault("push_subscriptions", [])
 
             existing = next((s for s in subs if s.get("endpoint") == endpoint), None)
             if existing:
@@ -77,7 +74,6 @@ class PushManager:
                 })
                 logger.info("Added push subscription for %s", username)
 
-            data.setdefault("metadata", {})["updated_at"] = timezone_utils.now_iso()
             self._save(data)
             return True
         except Exception as e:
@@ -88,16 +84,16 @@ class PushManager:
         """Remove a specific subscription by endpoint."""
         try:
             data = self._load()
-            if username not in data["subscriptions"]:
+            user = data["users"].get(username)
+            if not user or not user.get("push_subscriptions"):
                 return False
 
-            subs = data["subscriptions"][username]
-            data["subscriptions"][username] = [s for s in subs if s.get("endpoint") != endpoint]
+            user["push_subscriptions"] = [
+                s for s in user["push_subscriptions"] if s.get("endpoint") != endpoint
+            ]
+            if not user["push_subscriptions"]:
+                del user["push_subscriptions"]
 
-            if not data["subscriptions"][username]:
-                del data["subscriptions"][username]
-
-            data.setdefault("metadata", {})["updated_at"] = timezone_utils.now_iso()
             self._save(data)
             logger.info("Removed push subscription for %s", username)
             return True
@@ -106,14 +102,14 @@ class PushManager:
             return False
 
     def remove_all_subscriptions(self, username: str) -> int:
-        """Remove all subscriptions for a user. Returns count removed."""
+        """Remove all subscriptions of a user. Returns count removed."""
         try:
             data = self._load()
-            if username not in data["subscriptions"]:
+            user = data["users"].get(username)
+            if not user or not user.get("push_subscriptions"):
                 return 0
-            count = len(data["subscriptions"][username])
-            del data["subscriptions"][username]
-            data.setdefault("metadata", {})["updated_at"] = timezone_utils.now_iso()
+            count = len(user["push_subscriptions"])
+            del user["push_subscriptions"]
             self._save(data)
             logger.info("Removed %d push subscriptions for %s", count, username)
             return count
@@ -124,10 +120,14 @@ class PushManager:
     # -- Queries ------------------------------------------------------------
 
     def get_user_subscriptions(self, username: str) -> List[Dict]:
-        return self._load().get("subscriptions", {}).get(username, [])
+        return self._load().get("users", {}).get(username, {}).get("push_subscriptions", [])
 
     def get_all_subscriptions(self) -> Dict[str, List[Dict]]:
-        return self._load().get("subscriptions", {})
+        return {
+            u: ud["push_subscriptions"]
+            for u, ud in self._load().get("users", {}).items()
+            if ud.get("push_subscriptions")
+        }
 
     def count_subscriptions(self) -> int:
         return sum(len(s) for s in self.get_all_subscriptions().values())
