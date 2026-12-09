@@ -248,7 +248,7 @@ class BetService:
             race_id = race.get("id")
             if not race_id:
                 continue
-            entry = data["race_bets"].get(self.bet_key(race_id))
+            entry = data["race_bets"].get(self.bet_key(race_id)) or {}
             if entry.get("status") in ("closed", "resolved"):
                 continue
             race_dt = self._race_manager.get_race_datetime(race)

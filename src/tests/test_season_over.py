@@ -96,3 +96,15 @@ def test_archive_and_reset_on_new_season(app):
         # archive holds the old doc; nothing to archive anymore
         assert bet_service.archive_and_reset("2026") is False
         bet_service.save_all({"race_bets": {}, "metadata": {}})
+
+
+def test_close_expired_with_empty_bets_store(app):
+    """Regression: after archive-and-reset the bets store is empty — closing
+    expired races must not crash on missing pools."""
+    from app.services import bet_service
+
+    with app.app_context():
+        race_data_manager.save_races({"races": [_race("abu_dhabi_2026", -5)]})
+        bet_service.save_all({"race_bets": {}, "metadata": {}})
+        assert bet_service.check_and_close_expired() >= 0  # no AttributeError
+        race_data_manager.save_races({"races": []})
