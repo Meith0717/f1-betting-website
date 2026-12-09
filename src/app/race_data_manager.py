@@ -96,6 +96,23 @@ class RaceDataManager:
         upcoming = self._upcoming()
         return upcoming[0] if upcoming else None
 
+    def is_season_over(self) -> bool:
+        """True when a schedule exists but no non-canceled race is upcoming.
+        Derived from the race data — never stored, so it can't drift from
+        the schedule. An empty schedule (fresh install) is NOT season over."""
+        if not self.get_all_races():
+            return False
+        return self.get_next_race() is None
+
+    def get_season_year(self) -> Optional[str]:
+        """Season year from race ids ('<slug>_<year>'), or None."""
+        years = [
+            r["id"].rsplit("_", 1)[-1]
+            for r in self.get_all_races()
+            if r.get("id") and r["id"].rsplit("_", 1)[-1].isdigit()
+        ]
+        return max(years) if years else None
+
     def get_upcoming_races(self, limit: int = 5) -> List[Dict]:
         return self._upcoming()[:limit]
 

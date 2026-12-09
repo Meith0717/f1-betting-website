@@ -67,9 +67,12 @@ def index():
         )
         overview["user_score"] = user_service.get_score(username)
 
+        season_over = race_data_manager.is_season_over()
         return render_template(
             "user/overview.html",
             username=username,
+            season_over=season_over,
+            season_year=race_data_manager.get_season_year() if season_over else None,
             is_admin=user_service.is_admin(username),
             users=users,
             sorted_users=leaderboard,
