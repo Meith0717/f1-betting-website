@@ -4,7 +4,7 @@ from ..core.logger import get_logger
 from ..race_data_manager import race_data_manager
 from ..services import bet_service, user_service, resolution_service
 from ..services.view_models import (
-    build_betting_dashboard, build_race_detail, bet_to_view, race_date, race_summary,
+    build_betting_dashboard, build_race_detail, race_summary,
 )
 
 logger = get_logger(__name__)
@@ -166,39 +166,17 @@ def cancel_bet(race_id):
 @betting_bp.route("/betting/history")
 @login_required
 def betting_history():
-    """Show resolved/closed bet history."""
+    """Show resolved/closed bet history — merged with the per-race detail view:
+    each race card shows the official results and every bet with per-pick points."""
     username = session["username"]
-    all_bets = bet_service.load_all()
-    short_names = race_data_manager.get_driver_short_names()
-
-    races_with_bets = {}
-    for key, entry in all_bets.get("race_bets", {}).items():
-        race_status = entry.get("status")
-        user_bets = entry.get("user_bets", {})
-        if race_status not in ("closed", "resolved") or not user_bets:
-            continue
-        race_id = key.partition(":")[0]
-        race_info = race_data_manager.get_race_by_id(race_id)
-        if not race_info:
-            continue
-        races_with_bets[key] = {
-            "race_info": race_info,
-            "race_bet_info": {"status": race_status, "session": key.partition(":")[2] or "Race"},
-            "bet_count": len(user_bets),
-            "bets": [
-                {"username": u, **bet_to_view(b, short_names)}
-                for u, b in user_bets.items()
-            ],
-        }
-
-    races_with_bets = dict(sorted(
-        races_with_bets.items(),
-        key=lambda x: race_date(x[1]["race_info"]),
-        reverse=True,
-    ))
+    dashboard = build_betting_dashboard(bet_service, race_data_manager)
+    races_with_bets = {k: v for k, v in dashboard.items() if v["bet_count"] > 0}
 
     return render_template(
-        "betting_history.html", races_with_bets=races_with_bets, username=username
+        "betting_history.html",
+        races_with_bets=races_with_bets,
+        username=username,
+        driver_teams=race_data_manager.get_driver_teams(),
     )
 
 
