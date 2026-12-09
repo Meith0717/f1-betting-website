@@ -93,7 +93,6 @@
         {% if sorted_users|length > idx %}
         <div class="podium-entry podium-{{ idx + 1 }}">
           <span class="podium-pos">{{ idx + 1 }}</span>
-          <span class="podium-icon">{{ icons.icon('podium') if idx == 0 else icons.icon('driver') }}</span>
           <span class="podium-name">{{ sorted_users[idx][0] }}</span>
           <span class="podium-pts">{{ sorted_users[idx][1].score }} pts</span>
         </div>
