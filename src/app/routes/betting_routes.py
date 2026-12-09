@@ -142,18 +142,8 @@ def cancel_bet(race_id):
 @betting_bp.route("/betting/history")
 @login_required
 def betting_history():
-    """Show resolved/closed bet history — merged with the per-race detail view:
-    each race card shows the official results and every bet with per-pick points."""
-    username = session["username"]
-    dashboard = build_betting_dashboard(bet_service, race_data_manager)
-    races_with_bets = {k: v for k, v in dashboard.items() if v["bet_count"] > 0}
-
-    return render_template(
-        "betting_history.html",
-        races_with_bets=races_with_bets,
-        username=username,
-        driver_teams=race_data_manager.get_driver_teams(),
-    )
+    """History now lives directly on the leaderboard page — redirect old links."""
+    return redirect(url_for("main.leaderboard"))
 
 
 @betting_bp.route("/betting/resolve/<race_id>", methods=["POST"])

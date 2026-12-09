@@ -94,19 +94,20 @@ def index():
 @main_bp.route("/leaderboard")
 @login_required
 def leaderboard():
-    """Full leaderboard page + latest race's bets."""
+    """Leaderboard page: standings on top, full bet history (all past race
+    cards with per-pick scoring) directly underneath."""
     username = session["username"]
     from ..services import bet_service
     from ..services.view_models import build_betting_dashboard
     from ..race_data_manager import race_data_manager
     races = build_betting_dashboard(bet_service, race_data_manager)
-    latest = next((r for r in races.values() if r.get("bets")), None)
+    races_with_bets = {k: v for k, v in races.items() if v["bet_count"] > 0}
     return render_template(
         "leaderboard.html",
         username=username,
         sorted_users=user_service.get_leaderboard(),
         user_rank=user_service.get_rank(username),
-        latest_race=latest,
+        races_with_bets=races_with_bets,
         driver_teams=race_data_manager.get_driver_teams(),
     )
 
