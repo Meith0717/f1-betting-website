@@ -81,13 +81,13 @@ def _results_view(info: Dict, short_names: Dict[str, str]) -> Optional[Dict]:
     return {
         "top3": [
             {
-                "driver_short": short_names.get(e.get("driverId"), e.get("driverId")),
-                "team": e.get("teamId"),
+                "driver_short": short_names.get(e.get("driver"), e.get("driver")),
+                "team": e.get("team"),
             }
             for e in res["top3"]
         ],
         "fastest_lap_short": (
-            short_names.get(res["fastest_lap"]["driverId"])
+            short_names.get(res["fastest_lap"]["driver"])
             if res.get("fastest_lap") else None
         ),
     }

@@ -120,11 +120,11 @@ class ResolutionService:
             data["race_bets"][key]["resolved_at"] = timezone_utils.now_iso()
             data["race_bets"][key]["results"] = {
                 "top3": [
-                    {"driverId": d, "teamId": self._scoring.driver_teams.get(d)}
+                    {"driver": d, "team": self._scoring.driver_teams.get(d)}
                     for d in top3_drivers
                 ],
                 "fastest_lap": (
-                    {"driverId": fastest_lap_driver} if fastest_lap_driver else None
+                    {"driver": fastest_lap_driver} if fastest_lap_driver else None
                 ),
             }
 

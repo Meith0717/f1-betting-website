@@ -107,8 +107,8 @@ class TestBetService:
         # Official results (top3 + fastest lap) are stored in the pool
         pool = bet_service.load_all()["race_bets"][bet_service.bet_key(race_id)]
         assert pool["status"] == "resolved"
-        assert [e["driverId"] for e in pool["results"]["top3"]] == actual_results_drivers
-        assert pool["results"]["fastest_lap"]["driverId"] == perfect_fastest_lap
+        assert [e["driver"] for e in pool["results"]["top3"]] == actual_results_drivers
+        assert pool["results"]["fastest_lap"]["driver"] == perfect_fastest_lap
 
     def test_race_resolution_partial_correct(
         self, bet_service, sample_race_data, sample_actual_results

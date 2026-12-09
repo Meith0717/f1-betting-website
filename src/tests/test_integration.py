@@ -54,8 +54,8 @@ def test_with_real_data():
     engine = ScoringEngine(driver_teams)
 
     test_key, test_results = resolved[0]
-    top3_ids = [e["driverId"] for e in test_results["top3"]]
-    fl_id = test_results["fastest_lap"]["driverId"] if test_results.get("fastest_lap") else None
+    top3_ids = [e["driver"] for e in test_results["top3"]]
+    fl_id = test_results["fastest_lap"]["driver"] if test_results.get("fastest_lap") else None
 
     # Build actual results from real data
     actual = ScoringEngine.build_actual_results(top3_ids, driver_teams, fl_id)
