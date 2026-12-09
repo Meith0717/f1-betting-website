@@ -92,6 +92,7 @@ class UserService:
             "email": None,
             "last_login": None,
             "is_admin": is_admin,
+            "anonymous": False,
         }
         users[username] = user
         self.save_all(users)
