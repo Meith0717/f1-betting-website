@@ -27,7 +27,6 @@ def login():
 
         if username in users and user_service.verify_password(users[username]["password"], password):
             session["username"] = username
-            session["is_admin"] = users[username].get("is_admin", False)
             session.permanent = bool(request.form.get("remember_me"))
             user_service.record_login(username)
 
@@ -45,7 +44,8 @@ def register():
     """Handle user registration — invitation only (except the very first user)."""
     invite_token = request.values.get("invite", "")
     valid_invite = invite_service.validate(invite_token) if invite_token else None
-    is_first = len(user_service.load_all()) == 0
+    users = user_service.load_all()
+    is_first = len(users) == 0
 
     if request.method == "POST":
         username = request.form.get("username")
@@ -55,7 +55,7 @@ def register():
             flash("Username and password are required", "error")
         elif not is_first and not valid_invite:
             flash("Registration is invitation only", "error")
-        elif username in user_service.load_all():
+        elif username in users:
             flash("Username already exists", "error")
         else:
             user_service.create(username, password, is_admin=False)
@@ -78,6 +78,5 @@ def register():
 def logout():
     """Handle user logout."""
     session.pop("username", None)
-    session.pop("is_admin", None)
     flash("You have been logged out", "info")
     return redirect(url_for("main.index"))

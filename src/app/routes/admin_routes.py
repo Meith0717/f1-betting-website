@@ -45,6 +45,22 @@ def _relative(delta: timedelta) -> str:
     return f"in {minutes}min"
 
 
+def _require_user(username):
+    """Fetch a user or flash 'not found' and return None."""
+    user = user_service.get(username)
+    if user is None:
+        flash(f"User {username} not found", "error")
+    return user
+
+
+def _race_id_from(race_id):
+    """Race id from the URL or the POST form; flash + None if missing."""
+    race_id = race_id or request.form.get("race_id")
+    if not race_id:
+        flash("No race selected", "error")
+    return race_id
+
+
 def _event_display_entries():
     """Pending events enriched for mobile display: label, local time, relative."""
     from ..timezone_utils import timezone_utils
@@ -199,11 +215,9 @@ def create_invite():
 @admin_required
 def promote_user(username):
     """Promote a user to admin."""
-    if user_service.exists(username):
+    if _require_user(username):
         user_service.update(username, is_admin=True)
         flash(f"User {username} promoted to admin", "success")
-    else:
-        flash(f"User {username} not found", "error")
     return redirect(url_for("admin.admin_users"))
 
 
@@ -211,8 +225,7 @@ def promote_user(username):
 @admin_required
 def demote_user(username):
     """Demote an admin to regular user (cannot demote the last admin)."""
-    if not user_service.exists(username):
-        flash(f"User {username} not found", "error")
+    if not _require_user(username):
         return redirect(url_for("admin.admin_users"))
 
     if user_service.count_admins() <= 1:
@@ -231,12 +244,11 @@ def delete_user(username):
         flash("Cannot delete your own account", "error")
         return redirect(url_for("admin.admin_users"))
 
-    if not user_service.exists(username):
-        flash(f"User {username} not found", "error")
+    user = _require_user(username)
+    if not user:
         return redirect(url_for("admin.admin_users"))
 
-    is_admin = user_service.get(username).get("is_admin", False)
-    if is_admin and user_service.count_admins() <= 1:
+    if user.get("is_admin", False) and user_service.count_admins() <= 1:
         flash("Cannot delete the last admin. At least one admin must remain.", "error")
     else:
         user_service.delete(username)
@@ -248,8 +260,7 @@ def delete_user(username):
 @admin_required
 def send_test_notification(username):
     """Send a test push notification to a specific user."""
-    if not user_service.exists(username):
-        flash(f"User {username} not found", "error")
+    if not _require_user(username):
         return redirect(url_for("admin.admin_users"))
 
     result = push_manager.send_to_user(
@@ -303,9 +314,8 @@ def update_drivers():
 @admin_required
 def cancel_race(race_id=None):
     """Mark a race as canceled."""
-    race_id = race_id or request.form.get("race_id")
+    race_id = _race_id_from(race_id)
     if not race_id:
-        flash("No race selected", "error")
         return redirect(url_for("admin.admin_races"))
 
     if race_data_manager.cancel_race(race_id):
@@ -320,9 +330,8 @@ def cancel_race(race_id=None):
 @admin_required
 def uncancel_race(race_id=None):
     """Remove canceled status from a race."""
-    race_id = race_id or request.form.get("race_id")
+    race_id = _race_id_from(race_id)
     if not race_id:
-        flash("No race selected", "error")
         return redirect(url_for("admin.admin_races"))
 
     if race_data_manager.uncancel_race(race_id):

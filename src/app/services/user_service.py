@@ -66,7 +66,8 @@ class UserService:
 
     def is_admin(self, username: str) -> bool:
         """Check if a user has admin privileges."""
-        return self.get(username).get("is_admin", False) if self.get(username) else False
+        user = self.get(username)
+        return bool(user and user.get("is_admin", False))
 
     def create(
         self,

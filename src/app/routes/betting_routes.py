@@ -3,7 +3,9 @@ from ..auth_decorators import login_required
 from ..core.logger import get_logger
 from ..race_data_manager import race_data_manager
 from ..services import bet_service, user_service, resolution_service
-from ..services.view_models import build_betting_dashboard, race_summary
+from ..services.view_models import (
+    build_betting_dashboard, build_race_detail, bet_to_view, race_date, race_summary,
+)
 
 logger = get_logger(__name__)
 
@@ -49,11 +51,7 @@ def betting_dashboard():
 def race_bet_details(race_id):
     """Show all users' bets for a single race."""
     username = session["username"]
-    races = build_betting_dashboard(
-        bet_service, race_data_manager, resolution_service
-    )
-
-    race_data = races.get(race_id)
+    race_data = build_race_detail(race_id, bet_service, race_data_manager, resolution_service)
     if not race_data:
         flash("No bets found for this race", "error")
         return redirect(url_for("betting.betting_dashboard"))
@@ -199,26 +197,14 @@ def betting_history():
             "race_bet_info": {"status": race_status},
             "bet_count": len(resolved),
             "bets": [
-                {
-                    "username": u,
-                    "drivers_short": [short_names.get(d, d) for d in b.get("drivers", [])],
-                    "fastest_lap_short": short_names.get(b.get("fastest_lap"), "-"),
-                    "points_awarded": b.get("points_awarded"),
-                    "bet": b,
-                }
+                {"username": u, **bet_to_view(b, short_names)}
                 for u, b in resolved.items()
             ],
         }
 
-    def _race_date(entry) -> str:
-        sessions = entry[1]["race_info"].get("sessions", [])
-        if sessions and sessions[-1].get("date"):
-            return sessions[-1]["date"]
-        return entry[1]["race_info"].get("date", "")
-
     races_with_bets = dict(sorted(
         races_with_bets.items(),
-        key=_race_date,
+        key=lambda x: race_date(x[1]["race_info"]),
         reverse=True,
     ))
 

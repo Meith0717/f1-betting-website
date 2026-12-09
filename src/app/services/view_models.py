@@ -4,8 +4,9 @@ View-model builders — transform service data into template-ready structures.
 Keeps data-shaping logic out of route handlers and templates.
 """
 
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
+from ..timezone_utils import timezone_utils
 from .resolution_service import ResolutionService
 
 
@@ -18,6 +19,95 @@ def race_summary(race: Dict) -> Dict:
         "country": race.get("country"),
         "date": race.get("date"),
     }
+
+
+def race_date(race: Dict) -> str:
+    """Sortable race date: the last session's date, falling back to top-level date."""
+    sessions = race.get("sessions", [])
+    if sessions and sessions[-1].get("date"):
+        return sessions[-1]["date"]
+    return race.get("date", "")
+
+
+def bet_to_view(bet: Dict, short_names: Dict[str, str]) -> Dict:
+    """Shape one stored bet for templates (short driver names, points, results)."""
+    return {
+        "drivers": bet.get("drivers", []),
+        "drivers_short": [short_names.get(d, d) for d in bet.get("drivers", [])],
+        "fastest_lap": bet.get("fastest_lap"),
+        "fastest_lap_short": short_names.get(
+            bet.get("fastest_lap"), bet.get("fastest_lap", "-")
+        ),
+        "points_awarded": bet.get("points_awarded"),
+        "points_breakdown": bet.get("points_breakdown", {}),
+        "resolved_at": bet.get("resolved_at"),
+        "created_at": bet.get("created_at"),
+        "actual_results": bet.get("actual_results"),
+        "actual_results_short": (
+            [short_names.get(d, d) for d in bet["actual_results"]]
+            if bet.get("actual_results") else []
+        ),
+    }
+
+
+def _results_view(race_id: str, resolution_service, short_names: Dict[str, str]) -> Optional[Dict]:
+    """Top-3 + fastest-lap view of a race's cached actual results, or None."""
+    if not resolution_service:
+        return None
+    raw = resolution_service.get_results(race_id)
+    if not raw or not raw.get("results"):
+        return None
+    return {
+        "top3": [
+            {
+                "driver_short": short_names.get(r.get("driverId"), r.get("driverId")),
+                "team": r.get("teamId"),
+            }
+            for r in ResolutionService.classified_results(raw)[:3]
+        ],
+        "fastest_lap_short": (
+            short_names.get(raw["overall_fastest_lap"]["driverId"])
+            if raw.get("overall_fastest_lap") else None
+        ),
+    }
+
+
+def _race_entry(race_id: str, info: Dict, race_info: Dict, resolution_service,
+                short_names: Dict[str, str], username: str = None) -> Dict:
+    """One dashboard/detail entry for a closed or resolved race."""
+    user_bets = info.get("user_bets", {})
+    # When filtering by user, only include their own bet
+    display_bets = {username: user_bets[username]} if username and username in user_bets else user_bets
+    return {
+        "race_info": race_info,
+        "race_bet_info": info,
+        "race_results": (
+            _results_view(race_id, resolution_service, short_names)
+            if info.get("status") == "resolved" else None
+        ),
+        "bet_count": len(user_bets),
+        "has_others": len(user_bets) > (1 if username and username in user_bets else 0),
+        "bets": [
+            {"username": uname, **bet_to_view(bd, short_names)}
+            for uname, bd in display_bets.items()
+        ],
+    }
+
+
+def build_race_detail(race_id: str, bet_service, race_manager, resolution_service=None) -> Optional[Dict]:
+    """Dashboard-shaped entry for a single race (all users' bets), or None if the
+    race has no closed/resolved bet pool. Reads only this race's data — unlike
+    build_betting_dashboard, which processes every race."""
+    info = bet_service.load_all().get("race_bets", {}).get(race_id)
+    if not info or info.get("status") not in ("closed", "resolved"):
+        return None
+    race_info = race_manager.get_race_by_id(race_id) or {"name": f"Race {race_id}", "id": race_id}
+    if race_info.get("canceled"):
+        return None
+    return _race_entry(
+        race_id, info, race_info, resolution_service,
+        race_manager.get_driver_short_names(),
+    )
 
 
 def build_betting_dashboard(bet_service, race_manager, resolution_service=None, username: str = None) -> Dict:
@@ -34,94 +124,31 @@ def build_betting_dashboard(bet_service, race_manager, resolution_service=None, 
     short_names = race_manager.get_driver_short_names()
 
     combined: Dict = {}
-
-    def _race_date(r: Dict) -> str:
-        """Get the race date from the last session, falling back to top-level date."""
-        sessions = r.get("sessions", [])
-        if sessions and sessions[-1].get("date"):
-            return sessions[-1]["date"]
-        return r.get("date", "")
-
     for race_id, info in race_bets.items():
         if info.get("status") not in ("closed", "resolved"):
             continue
-        race_info = race_dict.get(race_id, {"name": f"Race {race_id}", "id": race_id})
+        race_info = race_dict.get(race_id) or {"name": f"Race {race_id}", "id": race_id}
         if race_info.get("canceled"):
             continue
-
-        # Pre-compute actual results for resolved races
-        race_results = None
-        if info.get("status") == "resolved" and resolution_service:
-            raw = resolution_service.get_results(race_id)
-            if raw and raw.get("results"):
-                race_results = {
-                    "top3": [
-                        {
-                            "driver_short": short_names.get(r.get("driverId"), r.get("driverId")),
-                            "team": r.get("teamId"),
-                        }
-                        for r in ResolutionService.classified_results(raw)[:3]
-                    ],
-                    "fastest_lap_short": (
-                        short_names.get(raw["overall_fastest_lap"]["driverId"])
-                        if raw.get("overall_fastest_lap") else None
-                    ),
-                }
-
-        user_bets = info.get("user_bets", {})
-        # When filtering by user, only include their own bet
-        display_bets = {username: user_bets[username]} if username and username in user_bets else user_bets
-        entry = {
-            "race_info": race_info,
-            "race_bet_info": info,
-            "race_results": race_results,
-            "bet_count": len(user_bets),
-            "has_others": len(user_bets) > (1 if username and username in user_bets else 0),
-            "bets": [
-                {
-                    "username": uname,
-                    "drivers": bd.get("drivers", []),
-                    "drivers_short": [short_names.get(d, d) for d in bd.get("drivers", [])],
-                    "fastest_lap": bd.get("fastest_lap"),
-                    "fastest_lap_short": short_names.get(
-                        bd.get("fastest_lap"), bd.get("fastest_lap", "-")
-                    ),
-                    "points_awarded": bd.get("points_awarded"),
-                    "points_breakdown": bd.get("points_breakdown", {}),
-                    "resolved_at": bd.get("resolved_at"),
-                    "created_at": bd.get("created_at"),
-                    "actual_results": bd.get("actual_results"),
-                    "actual_results_short": (
-                        [short_names.get(d, d) for d in bd["actual_results"]]
-                        if bd.get("actual_results") else []
-                    ),
-                }
-                for uname, bd in display_bets.items()
-            ],
-        }
-        combined[race_id] = entry
+        combined[race_id] = _race_entry(
+            race_id, info, race_info, resolution_service, short_names, username
+        )
 
     # Include past races with no bet entry at all
-    from ..timezone_utils import timezone_utils
     now = timezone_utils.utc_now()
     for race_id, race_info in race_dict.items():
         if race_id in combined or race_info.get("canceled"):
             continue
         race_dt = race_manager.get_race_datetime(race_info)
         if race_dt and race_dt <= now:
-            combined[race_id] = {
-                "race_info": race_info,
-                "race_bet_info": {"status": "closed", "user_bets": {}},
-                "race_results": None,
-                "bet_count": 0,
-                "has_others": False,
-                "bets": [],
-            }
+            combined[race_id] = _race_entry(
+                race_id, {"status": "closed", "user_bets": {}}, race_info, None, short_names
+            )
 
     # Sort all races newest first by actual race date
     return dict(sorted(
         combined.items(),
-        key=lambda x: _race_date(x[1]["race_info"]),
+        key=lambda x: race_date(x[1]["race_info"]),
         reverse=True,
     ))
 

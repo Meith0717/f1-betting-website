@@ -75,47 +75,56 @@ class EventManager:
         sessions = race.get("sessions", [])
         now = timezone_utils.utc_now()
 
-        def _schedule(event_suffix: str, session: Dict, offset: str, session_type: str):
-            dt = race_data_manager.get_session_datetime(session)
-            if dt > now:
-                self.schedule_event(
-                    f"{event_suffix}_{race_id}",
-                    dt,
-                    lambda eid, d: notification_service.send_race_notification(d),
-                    {
-                        "race_id": race_id,
-                        "race_name": race_name,
-                        "session_type": session_type,
-                        "offset": offset,
-                    },
-                )
+        def _notify(eid, d):
+            notification_service.send_race_notification(d)
+
+        def _notify_data(offset: str, session_type: str) -> Dict:
+            return {
+                "race_id": race_id,
+                "race_name": race_name,
+                "session_type": session_type,
+                "offset": offset,
+            }
 
         qualifying = next((s for s in sessions if s.get("type") == "Qualifying"), None)
-        if qualifying:
-            _schedule("qualifying_start", qualifying, "start", "Qualifying")
-
         race_session = next((s for s in sessions if s.get("type") == "Race"), None)
+
+        pending = []
+        if qualifying:
+            pending.append((
+                "qualifying_start",
+                race_data_manager.get_session_datetime(qualifying),
+                _notify, _notify_data("start", "Qualifying"),
+            ))
         if race_session:
-            _schedule("race_start", race_session, "start", "Race")
-            one_hour_before = race_data_manager.get_session_datetime(race_session) - timedelta(hours=1)
-            if one_hour_before > now:
-                self.schedule_event(
-                    f"race_1h_before_{race_id}",
-                    one_hour_before,
-                    lambda eid, d: notification_service.send_race_notification(d),
-                    {
-                        "race_id": race_id,
-                        "race_name": race_name,
-                        "session_type": "Race",
-                        "offset": "1h_before",
-                    },
-                )
+            race_dt = race_data_manager.get_session_datetime(race_session)
+            pending.append(("race_start", race_dt, _notify, _notify_data("start", "Race")))
+            pending.append((
+                "race_1h_before", race_dt - timedelta(hours=1),
+                _notify, _notify_data("1h_before", "Race"),
+            ))
             # Resolve attempt a few hours after the race (results are published by then)
-            resolve_at = race_data_manager.get_session_datetime(race_session) + timedelta(hours=3)
-            if resolve_at > now:
-                self.schedule_event(
-                    f"resolve_attempt_{race_id}", resolve_at, self._resolve_attempt, {"race_id": race_id}
-                )
+            pending.append((
+                "resolve_attempt", race_dt + timedelta(hours=3),
+                self._resolve_attempt, {"race_id": race_id},
+            ))
+
+        for suffix, trigger, callback, data in pending:
+            if trigger > now:
+                self.schedule_event(f"{suffix}_{race_id}", trigger, callback, data)
+
+    def _send_results_notification(self, race_id: str) -> None:
+        """Announce that official results for a race are available."""
+        from .race_data_manager import race_data_manager
+        from .services.notification_service import notification_service
+
+        race = race_data_manager.get_race_by_id(race_id)
+        notification_service.send_race_notification({
+            "race_id": race_id,
+            "race_name": race.get("name", race_id) if race else race_id,
+            "session_type": "Results",
+            "offset": "results_ready",
+        })
 
     # -- Recurring maintenance job (daily at 00:00 and 12:00 server time) ---
 
@@ -155,7 +164,6 @@ class EventManager:
         from .race_data_manager import race_data_manager
         from .services import bet_service
         from .services.resolution_service import resolution_service
-        from .services.notification_service import notification_service
 
         logger.info("Running maintenance job")
         now = timezone_utils.utc_now()
@@ -187,16 +195,8 @@ class EventManager:
             # 3. Announce results once per race — only if resolved recently, so a
             #    deploy never re-notifies every historical race
             if entry.get("status") == "resolved" and not entry.get("results_notification_sent"):
-                race = race_data_manager.get_race_by_id(race_id)
                 if self._resolved_recently(entry.get("resolved_at")):
-                    notification_service.send_race_notification(
-                        {
-                            "race_id": race_id,
-                            "race_name": race.get("name", race_id) if race else race_id,
-                            "session_type": "Results",
-                            "offset": "results_ready",
-                        }
-                    )
+                    self._send_results_notification(race_id)
                 entry["results_notification_sent"] = True
                 changed = True
         if changed:
@@ -260,7 +260,6 @@ class EventManager:
         from .race_data_manager import race_data_manager
         from .services import bet_service
         from .services.resolution_service import resolution_service
-        from .services.notification_service import notification_service
 
         race_id = data.get("race_id")
         if not race_id:
@@ -271,14 +270,7 @@ class EventManager:
             # Only announce recent races; old backfilled resolutions stay silent
             race_dt = race_data_manager.get_race_datetime(race) if race else None
             if race_dt and timezone_utils.utc_now() - race_dt <= timedelta(hours=24):
-                notification_service.send_race_notification(
-                    {
-                        "race_id": race_id,
-                        "race_name": race.get("name", race_id) if race else race_id,
-                        "session_type": "Results",
-                        "offset": "results_ready",
-                    }
-                )
+                self._send_results_notification(race_id)
             bdata = bet_service.load_all()
             entry = bdata.get("race_bets", {}).get(race_id)
             if entry is not None:

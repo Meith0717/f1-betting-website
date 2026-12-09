@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, session, redirect, url_for, request, flash
+from flask import Blueprint, abort, render_template, session, redirect, url_for, request, flash
 from ..auth_decorators import login_required
 from ..core.logger import get_logger
 from ..race_data_manager import race_data_manager
@@ -69,7 +69,7 @@ def index():
         return render_template(
             "user/overview.html",
             username=username,
-            is_admin=session.get("is_admin", False),
+            is_admin=user_service.is_admin(username),
             users=users,
             sorted_users=leaderboard,
             user_rank=rank,
@@ -83,7 +83,8 @@ def index():
     except Exception as e:
         logger.error("Error rendering dashboard: %s", e)
         flash("Error loading dashboard data", "error")
-        return redirect(url_for("main.index"))
+        # Never redirect to main.index here — that would loop on a persistent error
+        abort(500)
 
 
 @main_bp.route("/leaderboard")
@@ -114,7 +115,7 @@ def profile():
     return render_template(
         "user/profile.html",
         username=session["username"],
-        is_admin=session.get("is_admin", False),
+        is_admin=user_service.is_admin(session["username"]),
         users=user_service.load_all(),
     )
 
@@ -173,7 +174,6 @@ def delete_account():
     bet_service.remove_user_bets(username)
     user_service.delete(username)
     session.pop("username", None)
-    session.pop("is_admin", None)
     flash("Your account has been deleted. Goodbye!", "info")
     return redirect(url_for("main.index"))
 

@@ -15,19 +15,25 @@ from app.core.scoring import ScoringEngine
 
 
 def test_with_real_data():
-    """Test the scoring system with real data files."""
+    """Test the scoring system with the real dev database (app.db)."""
+    import sqlite3
+
     data_dir = os.path.join(os.path.dirname(__file__), "..", "app", "data")
+    db_file = os.path.join(data_dir, "app.db")
 
-    drivers_file = os.path.join(data_dir, "drivers.json")
-    race_results_file = os.path.join(data_dir, "race_results.json")
+    if not os.path.exists(db_file):
+        pytest.skip("app.db not found — start the dev server once (./build.sh) to create it")
 
-    if not os.path.exists(drivers_file) or not os.path.exists(race_results_file):
-        pytest.skip("Data files not found — run update-drivers / update-races first")
+    def load_store(name):
+        conn = sqlite3.connect(db_file)
+        try:
+            row = conn.execute("SELECT doc FROM stores WHERE name = ?", (name,)).fetchone()
+        finally:
+            conn.close()
+        return json.loads(row[0]) if row else {}
 
-    with open(drivers_file, "r") as f:
-        driver_data = json.load(f)
-    with open(race_results_file, "r") as f:
-        race_results_data = json.load(f)
+    driver_data = load_store("drivers")
+    race_results_data = load_store("race_results")
 
     driver_teams = {}
     for driver in driver_data.get("drivers", []):
@@ -37,7 +43,7 @@ def test_with_real_data():
             driver_teams[driver_id] = team_id
 
     if not driver_teams or not race_results_data:
-        pytest.skip("Data files are empty — run update-drivers / update-races first")
+        pytest.skip("app.db stores are empty — run update-drivers / update-races first")
 
     engine = ScoringEngine(driver_teams)
 

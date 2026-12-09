@@ -7,6 +7,10 @@ from datetime import datetime
 from typing import Dict, List, Optional
 import pytz
 
+from .core.logger import get_logger
+
+logger = get_logger(__name__)
+
 
 class TimezoneUtils:
     """Utilities for timezone-aware datetime operations."""
@@ -146,7 +150,8 @@ class TimezoneUtils:
             session: Session dictionary with 'date' and 'time' keys
 
         Returns:
-            UTC-aware datetime, or datetime.max if parsing fails
+            UTC-aware datetime, or datetime.max if parsing fails (logged —
+            the sentinel sorts unparseable sessions last but must not go unnoticed)
         """
         try:
             parsed = self.parse_utc_datetime(session.get("date"), session.get("time"))
@@ -155,6 +160,7 @@ class TimezoneUtils:
         except (ValueError, KeyError):
             pass
 
+        logger.warning("Unparseable session datetime, using sentinel: %s", session)
         return datetime.max.replace(tzinfo=pytz.UTC)
 
     def convert_utc_to_local(self, date_str: str, time_str: str) -> Dict:
@@ -200,6 +206,16 @@ class TimezoneUtils:
                 "iso_format": f"{date_str}T{cleaned}:00Z",
             }
 
+    def _add_time_info(self, d: Dict) -> Dict:
+        """Attach 'time_info' (local display variants) and 'utc_iso' to a
+        date/time dict, in place. Returns the same dict."""
+        if "date" in d and "time" in d:
+            d["time_info"] = self.convert_utc_to_local(d["date"], d["time"])
+            parsed = self.parse_utc_datetime(d["date"], d["time"])
+            if parsed:
+                d["utc_iso"] = parsed.isoformat()
+        return d
+
     def add_timezone_info_to_race(self, race: Dict) -> Dict:
         """
         Add timezone-converted times to a race dictionary.
@@ -211,20 +227,9 @@ class TimezoneUtils:
             Race dictionary with added 'time_info' for date/time and sessions
         """
         race = race.copy()
-
-        if "date" in race and "time" in race:
-            race["time_info"] = self.convert_utc_to_local(race["date"], race["time"])
-
-        if "sessions" in race:
-            for session in race["sessions"]:
-                if "date" in session and "time" in session:
-                    session["time_info"] = self.convert_utc_to_local(
-                        session["date"], session["time"]
-                    )
-                    parsed = self.parse_utc_datetime(session["date"], session["time"])
-                    if parsed:
-                        session["utc_iso"] = parsed.isoformat()
-
+        self._add_time_info(race)
+        for session in race.get("sessions", []):
+            self._add_time_info(session)
         return race
 
     def add_timezone_info_to_session(self, session: Dict) -> Dict:
@@ -237,15 +242,7 @@ class TimezoneUtils:
         Returns:
             Session dictionary with added 'time_info'
         """
-        session = session.copy()
-        if "date" in session and "time" in session:
-            session["time_info"] = self.convert_utc_to_local(
-                session["date"], session["time"]
-            )
-            parsed = self.parse_utc_datetime(session["date"], session["time"])
-            if parsed:
-                session["utc_iso"] = parsed.isoformat()
-        return session
+        return self._add_time_info(session.copy())
 
     def add_timezone_info_to_races(self, races: List[Dict]) -> List[Dict]:
         """

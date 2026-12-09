@@ -122,8 +122,12 @@ class BetService:
 
     # -- Race lifecycle -----------------------------------------------------
 
-    def close_race(self, race_id: str, data: Dict = None) -> bool:
-        """Mark a race's bet pool as closed (race has started)."""
+    def close_race(self, race_id: str, data: Dict = None, save: bool = True) -> bool:
+        """Mark a race's bet pool as closed (race has started).
+
+        Pass save=False when closing several races from one already-loaded
+        data dict — the caller then saves once via save_all().
+        """
         if data is None:
             data = self.load_all()
 
@@ -136,7 +140,8 @@ class BetService:
             entry["status"] = "closed"
             entry["closed_at"] = timezone_utils.now_iso()
 
-        self.save_all(data)
+        if save:
+            self.save_all(data)
         logger.info("Race %s marked as closed", race_id)
         return True
 
@@ -158,10 +163,11 @@ class BetService:
                 continue
             race_dt = self._race_manager.get_race_datetime(race)
             if race_dt and race_dt <= now:
-                self.close_race(race_id, data)
+                self.close_race(race_id, data, save=False)
                 closed += 1
 
         if closed:
+            self.save_all(data)
             logger.info("Auto-closed bets for %d started races", closed)
         return closed
 
