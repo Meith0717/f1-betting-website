@@ -8,7 +8,8 @@
     <h1 class="mobile-page-title">{{ icons.icon('driver') }} Welcome, {{ username }}!</h1>
   </div>
 
-  <!-- Rank Card -->
+  <!-- Rank Card (hidden when the season is over — the season card shows rank/score) -->
+  {% if not season_over %}
   <div class="card rank-card">
     <div class="card-content rank-card-content">
       <div class="rank-info">
@@ -27,6 +28,7 @@
       </div>
     </div>
   </div>
+  {% endif %}
 
   <!-- Next Race Card -->
   {% if next_race %}
@@ -79,27 +81,29 @@
     </div>
   </div>
   {% elif season_over %}
-  <!-- Season Over Card -->
+  <!-- Season Over Hero Card -->
   <div class="card season-over-card">
-    <div class="card-header">
-      <h3 class="card-title">{{ icons.icon('trophy') }} Season {{ season_year }} Complete</h3>
-    </div>
-    <div class="card-content text-center">
-      <p class="season-over-title">{{ icons.icon('flag') }} The {{ season_year }} season is over — chequered flag!</p>
+    <div class="card-content season-over-hero">
+      <span class="season-over-icon">{{ icons.icon('trophy') }}</span>
+      <h3 class="season-over-title">Season {{ season_year }} Complete</h3>
+      <p class="card-subtitle">{{ icons.icon('flag') }} Chequered flag — the season is over</p>
       {% if sorted_users %}
-      <p class="season-over-winner">{{ icons.icon('trophy') }} Champion: <strong>{{ sorted_users[0][0] }}</strong> ({{ sorted_users[0][1].score }} pts)</p>
-      {% endif %}
-      <p class="card-subtitle">You finished #{{ user_rank or '—' }} with {{ user_score }} pts</p>
-      <div class="bet-actions" style="justify-content:center">
-        <a href="{{ url_for('main.leaderboard') }}" class="btn btn-primary btn-small">{{ icons.icon('trophy') }} Final Standings</a>
-        <a href="{{ url_for('betting.betting_history') }}" class="btn btn-secondary btn-small">{{ icons.icon('list') }} All Bets</a>
-        <a href="{{ url_for('main.races') }}" class="btn btn-secondary btn-small">{{ icons.icon('calendar') }} Race Calendar</a>
+      <div class="season-champion">
+        <span class="rank-label">{{ icons.icon('crown') }} Champion</span>
+        <span class="season-champion-name">{{ sorted_users[0][0] }}</span>
+        <span class="card-subtitle">{{ sorted_users[0][1].score }} pts</span>
       </div>
+      {% endif %}
+      <p class="season-over-you">You finished <strong>#{{ user_rank or '—' }}</strong> with <strong>{{ user_score }} pts</strong></p>
+      <a href="{{ url_for('main.leaderboard') }}" class="btn btn-primary btn-block btn-large">
+        {{ icons.icon('trophy') }} Final Standings
+      </a>
     </div>
   </div>
   {% endif %}
 
-  <!-- Betting Card -->
+  <!-- Betting Card (hidden when the season is over) -->
+  {% if not season_over %}
   <div class="card">
     <div class="card-header">
       <h3 class="card-title">{{ icons.icon('money') }} Betting</h3>
@@ -161,6 +165,7 @@
       {% endif %}
     </div>
   </div>
+  {% endif %}
 
 </div>
 

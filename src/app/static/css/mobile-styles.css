@@ -811,6 +811,16 @@ hr.my-4 { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
 
 .rank-links { margin-left: auto; display: flex; gap: 8px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
 
+/* Season-over hero card */
+.season-over-hero { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 24px; text-align: center; }
+.season-over-icon { display: inline-flex; }
+.season-over-icon .icon { width: 56px; height: 56px; color: var(--primary); }
+.season-over-title { font-size: 26px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; margin: 0; }
+.season-champion { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 24px; margin: 8px 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2, rgba(255,255,255,0.03)); }
+.season-champion-name { font-size: 28px; font-weight: 800; color: var(--primary); letter-spacing: -0.02em; }
+.season-over-you { color: var(--text-muted); margin: 4px 0 12px; }
+.season-over-you strong { color: var(--text); }
+
 .next-session-banner {
   display: flex;
   align-items: center;
