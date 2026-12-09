@@ -105,6 +105,7 @@ def leaderboard():
     return render_template(
         "leaderboard.html",
         username=username,
+        is_admin=user_service.is_admin(username),
         sorted_users=user_service.get_leaderboard(),
         user_rank=user_service.get_rank(username),
         races_with_bets=races_with_bets,

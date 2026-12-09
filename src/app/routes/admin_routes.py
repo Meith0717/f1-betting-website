@@ -10,6 +10,7 @@ from ..event_manager import event_manager
 from ..push_manager import push_manager
 from ..services.user_service import user_service
 from ..services.bet_service import bet_service
+from ..services.resolution_service import resolution_service
 from ..services.mail_service import mail_service
 from ..services.invite_service import invite_service
 from ..services.mail_templates import invite_email_html
@@ -287,6 +288,17 @@ def reset_all_points():
     cleared = bet_service.clear_awarded_points()
     flash(f"All user points have been reset to 0! ({cleared} bets cleared)", "success")
     return redirect(url_for("admin.admin_users"))
+
+
+@admin_bp.route("/recalculate-points", methods=["POST"])
+@admin_required
+def recalculate_points():
+    """Re-resolve every resolved pool from its stored results (e.g. after an FIA
+    correction) and recompute all points. Scores derive from bets, so the
+    leaderboard updates automatically."""
+    count = resolution_service.recalculate_all()
+    flash(f"Recalculated points for {count} races from stored results", "success")
+    return redirect(url_for("main.leaderboard"))
 
 
 @admin_bp.route("/update-races", methods=["POST"])

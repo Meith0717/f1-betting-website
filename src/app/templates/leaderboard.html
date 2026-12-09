@@ -11,9 +11,19 @@
   <div class="card">
     <div class="card-header">
       <h2 class="card-title">{{ icons.icon('trophy') }} Standings</h2>
-      {% if user_rank %}
-      <span class="you-badge">Rank #{{ user_rank }}</span>
-      {% endif %}
+      <div class="race-meta">
+        {% if user_rank %}
+        <span class="you-badge">Rank #{{ user_rank }}</span>
+        {% endif %}
+        {% if is_admin %}
+        <form method="POST" action="{{ url_for('admin.recalculate_points') }}" class="inline-form"
+              onsubmit="return confirm('Recalculate all points from stored race results?');">
+          <button type="submit" class="btn btn-secondary btn-small" title="Re-resolve every race from its stored results and recompute all points">
+            {{ icons.icon('gear') }} Recalculate all points
+          </button>
+        </form>
+        {% endif %}
+      </div>
     </div>
     <div class="card-content">
       <div class="mobile-leaderboard">
@@ -53,6 +63,14 @@
         <span class="status-indicator resolved">{{ icons.icon('check') }} Resolved</span>
         {% else %}
         <span class="status-indicator closed">{{ icons.icon('lock') }} Closed</span>
+        {% endif %}
+        {% if is_admin %}
+        <form method="POST" action="{{ url_for('betting.resolve_race_from_api', race_id=race_id.partition(':')[0], back='leaderboard') }}" class="inline-form"
+              onsubmit="return confirm('Re-pull this race from the F1 API and re-resolve it?');">
+          <button type="submit" class="btn btn-secondary btn-small" title="Re-pull results from the F1 API (e.g. after an FIA correction) and re-resolve">
+            {{ icons.icon('globe') }} Re-pull API
+          </button>
+        </form>
         {% endif %}
       </div>
     </div>

@@ -149,16 +149,18 @@ def betting_history():
 @betting_bp.route("/betting/resolve/<race_id>", methods=["POST"])
 @login_required
 def resolve_race_from_api(race_id):
-    """Resolve a race via F1 API (admin only)."""
+    """(Re-)pull a race's results from the F1 API and re-resolve it (admin only).
+    Used when the FIA corrects a result after the fact."""
+    back = url_for("main.leaderboard") if request.args.get("back") == "leaderboard" else url_for("betting.betting_dashboard")
     if not user_service.is_admin(session["username"]):
         flash("Only admins can resolve races", "error")
-        return redirect(url_for("betting.betting_dashboard"))
+        return redirect(back)
 
     if resolution_service.resolve_from_api(race_id):
-        flash(f"Race {race_id} resolved successfully using F1 API results!", "success")
+        flash(f"Race {race_id} re-pulled from F1 API and re-resolved!", "success")
     else:
         flash(f"Failed to resolve race {race_id} from F1 API.", "error")
 
-    return redirect(url_for("betting.betting_dashboard"))
+    return redirect(back)
 
 

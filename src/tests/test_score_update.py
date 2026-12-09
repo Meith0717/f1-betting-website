@@ -119,3 +119,33 @@ if __name__ == "__main__":
     test_leaderboard_tiebreak_by_reached_first(app)
     test_reset_points_clears_bets(app)
     print("Score derivation tests passed!")
+
+
+def test_recalculate_all_after_result_correction(app):
+    """Admin 'recalculate all': re-resolves every resolved pool from its stored
+    results — simulating an FIA correction to a race result."""
+    with app.app_context():
+        _setup()
+        try:
+            bet_service.place_bet("test_user1", "race_x", ["ver", "ham", "lec"], "ver")
+            resolution_service.resolve_with_results("race_x", ["ver", "ham", "lec"], "ver")
+            assert bet_service.load_all()["race_bets"]["race_x:Race"]["user_bets"]["test_user1"]["points_awarded"] == 8
+
+            # FIA correction: ham actually won, ver 2nd, lec 3rd
+            data = bet_service.load_all()
+            pool = data["race_bets"]["race_x:Race"]
+            pool["results"]["top3"] = [
+                {"driver": "ham", "team": "mercedes"},
+                {"driver": "ver", "team": "red_bull"},
+                {"driver": "lec", "team": "ferrari"},
+            ]
+            bet_service.save_all(data)
+
+            count = resolution_service.recalculate_all()
+            assert count == 1
+            bet = bet_service.load_all()["race_bets"]["race_x:Race"]["user_bets"]["test_user1"]
+            # actual [ham, ver, lec]: pos1 bet ver -> 0, pos2 bet ham -> 0,
+            # pos3 bet lec -> driver+team = 2, FL ver -> +1
+            assert bet["points_awarded"] == 3, bet
+        finally:
+            _cleanup()

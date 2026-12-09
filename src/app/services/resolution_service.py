@@ -150,6 +150,32 @@ class ResolutionService:
 
         return summary
 
+    def recalculate_all(self) -> int:
+        """Re-resolve every resolved pool from its stored results (e.g. after an
+        FIA correction changed a race result). Returns the number of pools
+        recalculated. Does not touch the API — uses the stored 'results'."""
+        if not self._scoring:
+            self.refresh_driver_teams()
+        data = self._bet_service.load_all()
+        count = 0
+        for key, pool in data.get("race_bets", {}).items():
+            res = pool.get("results") or {}
+            top3 = res.get("top3") or []
+            if pool.get("status") != "resolved" or len(top3) < 3:
+                continue
+            race_id, _, session = key.partition(":")
+            self.resolve_with_results(
+                race_id,
+                [e["driver"] for e in top3],
+                (res.get("fastest_lap") or {}).get("driver"),
+                session=session or "Race",
+                top3_teams=[e.get("team") for e in top3],
+            )
+            count += 1
+        if count:
+            logger.info("Recalculated points for %d resolved pools", count)
+        return count
+
     # -- F1 API integration -------------------------------------------------
 
     def fetch_from_api(self, race_id: str) -> Optional[Dict]:
