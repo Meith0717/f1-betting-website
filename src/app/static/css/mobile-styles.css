@@ -1133,12 +1133,6 @@ hr.my-4 { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
 .actual-result .team-info { color: var(--text-muted); font-weight: 400; font-size: 11px; }
 .points-badge.points-hit { outline: 1px solid var(--success); }
 
-/* Official results strip on merged history cards */
-.race-results-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--border); }
-.result-pill { font-size: 12px; font-weight: 700; color: var(--text); background: var(--surface-3); padding: 3px 10px; border-radius: var(--radius-full); }
-.result-pill.result-p1 { color: var(--gold); }
-.result-pill.fl { color: var(--text-secondary); }
-.result-pill .team-info { color: var(--text-muted); font-weight: 400; font-size: 11px; }
 
 .bet-prediction-row .prediction-driver { flex: 1; min-width: 0; }
 .bet-prediction-row .row-right { margin-left: auto; flex-shrink: 0; }

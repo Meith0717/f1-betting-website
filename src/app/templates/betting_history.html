@@ -25,20 +25,6 @@
       </div>
     </div>
     <div class="card-content">
-      {% if resolved and rr %}
-      <!-- Official results strip -->
-      <div class="race-results-strip">
-        <span class="text-muted text-small">{{ icons.icon('flag') }} Result:</span>
-        {% for pos in range(3) %}
-        <span class="result-pill {% if pos == 0 %}result-p1{% endif %}">
-          {{ pos + 1 }}. {{ rr.top3[pos].driver_short if rr.top3 and rr.top3|length > pos else '-' }}
-          {% if rr.top3 and rr.top3|length > pos %}<span class="team-info">({{ rr.top3[pos].team }})</span>{% endif %}
-        </span>
-        {% endfor %}
-        <span class="result-pill fl">{{ icons.icon('clock') }} {{ rr.fastest_lap_short or '-' }}</span>
-      </div>
-      {% endif %}
-
       {% for bet in race_data.bets %}
       <div class="bet-history-item {% if bet.username == username %}current-user{% endif %}">
         <div class="bet-user-header">
