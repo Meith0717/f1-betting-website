@@ -21,6 +21,14 @@ class ScoringEngine:
         """
         self.driver_teams = driver_teams
 
+    @staticmethod
+    def _driver_id(entry) -> Optional[str]:
+        """Driver id from a bet entry — plain id (bet placed) or
+        {"driver": id, "points": n} (bet resolved and enriched)."""
+        if isinstance(entry, dict):
+            return entry.get("driver")
+        return entry
+
     def calculate(
         self, user_bet: Dict, actual_results: Dict
     ) -> Dict:
@@ -55,7 +63,8 @@ class ScoringEngine:
         )
 
         perfect_podium = True
-        bet_drivers = user_bet.get("drivers", [])
+        bet_drivers = [self._driver_id(d) for d in user_bet.get("drivers", [])]
+        bet_fastest_lap = self._driver_id(user_bet.get("fastest_lap"))
 
         for i in range(3):
             if i >= len(bet_drivers):
@@ -81,7 +90,7 @@ class ScoringEngine:
             if bet_driver != actual_driver or bet_team != actual_team:
                 perfect_podium = False
 
-        if user_bet.get("fastest_lap") and user_bet["fastest_lap"] == actual_fastest_lap:
+        if bet_fastest_lap and bet_fastest_lap == actual_fastest_lap:
             points += 1
             breakdown["fastest_lap"] = 1
 

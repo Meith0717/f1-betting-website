@@ -30,7 +30,8 @@ def create_app():
     from .services import bet_service, resolution_service, user_service, notification_service
 
     bet_service.set_race_manager(race_data_manager)
-    resolution_service.set_dependencies(bet_service, user_service, race_data_manager)
+    user_service.set_bet_service(bet_service)
+    resolution_service.set_dependencies(bet_service, race_data_manager)
     notification_service.set_push_manager(push_manager)
 
     # Import and register blueprints from routes package

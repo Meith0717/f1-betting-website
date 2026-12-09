@@ -113,33 +113,7 @@ class EventManager:
             if trigger > now:
                 self.schedule_event(f"{suffix}_{race_id}", trigger, callback, data)
 
-    def _send_results_notification(self, race_id: str) -> None:
-        """Announce that official results for a race are available."""
-        from .race_data_manager import race_data_manager
-        from .services.notification_service import notification_service
-
-        race = race_data_manager.get_race_by_id(race_id)
-        notification_service.send_race_notification({
-            "race_id": race_id,
-            "race_name": race.get("name", race_id) if race else race_id,
-            "session_type": "Results",
-            "offset": "results_ready",
-        })
-
     # -- Recurring maintenance job (daily at 00:00 and 12:00 server time) ---
-
-    @staticmethod
-    def _resolved_recently(resolved_at: Optional[str], hours: int = 24) -> bool:
-        """True if the ISO timestamp is within the last `hours` hours."""
-        if not resolved_at:
-            return False
-        try:
-            dt = datetime.fromisoformat(resolved_at)
-        except ValueError:
-            return False
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone_utils.utc_timezone)
-        return timezone_utils.utc_now() - dt <= timedelta(hours=hours)
 
     @staticmethod
     def _localize(tz, naive: datetime) -> datetime:
@@ -188,19 +162,13 @@ class EventManager:
         #    each closed-but-unresolved race
         bet_service.check_and_close_expired()
         data = bet_service.load_all()
-        changed = False
-        for race_id, entry in data.get("race_bets", {}).items():
+        # Schedule an API resolve attempt for each closed-but-unresolved session.
+        # (Results notifications fire once, inside resolve_from_api, at the
+        # moment a session transitions to 'resolved' — no separate flag needed.)
+        for key, entry in data.get("race_bets", {}).items():
             if entry.get("status") == "closed":
-                self.schedule_resolve_attempt(race_id)
-            # 3. Announce results once per race — only if resolved recently, so a
-            #    deploy never re-notifies every historical race
-            if entry.get("status") == "resolved" and not entry.get("results_notification_sent"):
-                if self._resolved_recently(entry.get("resolved_at")):
-                    self._send_results_notification(race_id)
-                entry["results_notification_sent"] = True
-                changed = True
-        if changed:
-            bet_service.save_all(data)
+                race_id, _, session = key.partition(":")
+                self.schedule_resolve_attempt(race_id, session or "Race")
 
     def _schedule_weekend_overview(self, race: Dict, fp1_session: Dict) -> None:
         """Schedule a race-weekend overview notification at 09:00 server-local
@@ -237,7 +205,7 @@ class EventManager:
             },
         )
 
-    def schedule_resolve_attempt(self, race_id: str) -> None:
+    def schedule_resolve_attempt(self, race_id: str, session: str = "Race") -> None:
         """Schedule a one-time API resolve attempt: 3h after race start, or soon
         if that moment has already passed. Idempotent via the event id."""
         from .race_data_manager import race_data_manager
@@ -251,31 +219,24 @@ class EventManager:
                 candidate = race_dt + timedelta(hours=3)
                 if candidate > now:
                     trigger = candidate
+        event_id = f"resolve_attempt_{race_id}:{session}"
         self.schedule_event(
-            f"resolve_attempt_{race_id}", trigger, self._resolve_attempt, {"race_id": race_id}
+            event_id, trigger, self._resolve_attempt, {"race_id": race_id, "session": session}
         )
 
     def _resolve_attempt(self, event_id: str, data: Dict) -> None:
-        """Try resolving a closed race via the F1 API; announce results on success."""
-        from .race_data_manager import race_data_manager
-        from .services import bet_service
+        """Try resolving a closed session via the F1 API (which also announces
+        the results on the transition to 'resolved')."""
         from .services.resolution_service import resolution_service
 
         race_id = data.get("race_id")
+        session = data.get("session", "Race")
         if not race_id:
             return
-        if resolution_service.resolve_from_api(race_id):
-            logger.info("Race %s resolved via resolve attempt", race_id)
-            race = race_data_manager.get_race_by_id(race_id)
-            # Only announce recent races; old backfilled resolutions stay silent
-            race_dt = race_data_manager.get_race_datetime(race) if race else None
-            if race_dt and timezone_utils.utc_now() - race_dt <= timedelta(hours=24):
-                self._send_results_notification(race_id)
-            bdata = bet_service.load_all()
-            entry = bdata.get("race_bets", {}).get(race_id)
-            if entry is not None:
-                entry["results_notification_sent"] = True
-                bet_service.save_all(bdata)
+        if resolution_service.resolve_from_api(race_id, session=session):
+            # resolve_from_api sends the results notification on the transition
+            # to 'resolved' (recent races only) — nothing else to do here
+            logger.info("Race %s/%s resolved via resolve attempt", race_id, session)
 
     def _maintenance_tick(self, event_id: str, data: Dict) -> None:
         """Fire the maintenance job and schedule the next 00:00/12:00 run."""

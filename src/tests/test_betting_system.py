@@ -33,9 +33,13 @@ class TestBetService:
         assert result is True
 
         user_bets = bet_service.get_user_bets(username)
-        assert race_id in user_bets
-        assert user_bets[race_id]["drivers"] == sample_user_bet["drivers"]
-        assert user_bets[race_id]["fastest_lap"] == sample_user_bet["fastest_lap"]
+        assert race_id + ":Race" in user_bets
+        # uniform shape from placement: picks carry points (0 until resolved)
+        assert user_bets[race_id + ":Race"]["drivers"] == [
+            {"driver": d, "points": 0} for d in sample_user_bet["drivers"]
+        ]
+        assert user_bets[race_id + ":Race"]["fastest_lap"] == {"driver": sample_user_bet["fastest_lap"], "points": 0}
+        assert user_bets[race_id + ":Race"]["points_awarded"] == 0
 
     def test_bet_placement_invalid_duplicate_drivers(
         self, bet_service, sample_race_data
@@ -143,8 +147,8 @@ class TestBetService:
         assert result is True
 
         data = bet_service.load_all()
-        assert race_id in data["race_bets"]
-        assert data["race_bets"][race_id]["status"] == "closed"
+        assert race_id + ":Race" in data["race_bets"]
+        assert data["race_bets"][race_id + ":Race"]["status"] == "closed"
 
 
 class TestRaceDataManager:
@@ -296,7 +300,7 @@ class TestIntegration:
         assert summary[username]["total_points"] == 5
 
         data = bet_service.load_all()
-        assert data["race_bets"][race_id]["status"] == "resolved"
+        assert data["race_bets"][race_id + ":Race"]["status"] == "resolved"
 
 
 class TestEdgeCases:
@@ -323,7 +327,7 @@ class TestEdgeCases:
         assert result is True
 
         user_bets = bet_service.get_user_bets("test_user")
-        assert "non_existent_race_id" in user_bets
+        assert "non_existent_race_id:Race" in user_bets
 
     def test_duplicate_bet_prevention(self, bet_service, sample_race_data):
         """Test that users cannot place multiple bets on the same race."""
@@ -344,5 +348,36 @@ class TestEdgeCases:
         assert result2 is True
 
         user_bets = bet_service.get_user_bets(username)
-        assert race_id in user_bets
-        assert user_bets[race_id]["drivers"] == ["leclerc", "verstappen", "hamilton"]
+        assert race_id + ":Race" in user_bets
+        assert user_bets[race_id + ":Race"]["drivers"] == [
+            {"driver": d, "points": 0} for d in ["leclerc", "verstappen", "hamilton"]
+        ]
+
+
+class TestBettingDashboardFilter:
+    """Regression: /betting (username-filtered) must show only the user's own
+    bets — never other players' bets for races they didn't bet on."""
+
+    def test_my_bets_shows_only_own(self, bet_service, race_data_manager, sample_race_data):
+        from app.services.view_models import build_betting_dashboard
+
+        race_data_manager.add_race(sample_race_data)
+        race_id = sample_race_data["id"]
+        key = race_id + ":Race"
+        bet_service.place_bet("alice", race_id, ["a", "b", "c"], "a")
+        bet_service.close_race(race_id)
+
+        # thierry did NOT bet -> his dashboard shows no bets for this race,
+        # but still signals that others bet (details link)
+        dash = build_betting_dashboard(bet_service, race_data_manager, username="thierry")
+        assert dash[key]["bets"] == []
+        assert dash[key]["bet_count"] == 1
+        assert dash[key]["has_others"] is True
+
+        # alice sees exactly her own bet
+        dash = build_betting_dashboard(bet_service, race_data_manager, username="alice")
+        assert [b["username"] for b in dash[key]["bets"]] == ["alice"]
+
+        # unfiltered (race detail / leaderboard) still shows everyone
+        dash = build_betting_dashboard(bet_service, race_data_manager)
+        assert [b["username"] for b in dash[key]["bets"]] == ["alice"]

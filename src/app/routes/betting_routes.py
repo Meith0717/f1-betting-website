@@ -115,9 +115,6 @@ def edit_bet(race_id):
     if not existing:
         flash("Bet not found", "error")
         return redirect(url_for("betting.betting_dashboard"))
-    if existing.get("resolved_at"):
-        flash("Cannot edit a resolved bet", "error")
-        return redirect(url_for("betting.betting_dashboard"))
 
     race = race_data_manager.get_race_by_id(race_id)
     if not race:
@@ -175,30 +172,22 @@ def betting_history():
     short_names = race_data_manager.get_driver_short_names()
 
     races_with_bets = {}
-    for race_id, race_data in all_bets.get("race_bets", {}).items():
-        user_bets = race_data.get("user_bets", {})
-        if not user_bets:
+    for key, entry in all_bets.get("race_bets", {}).items():
+        race_status = entry.get("status")
+        user_bets = entry.get("user_bets", {})
+        if race_status not in ("closed", "resolved") or not user_bets:
             continue
-
-        race_status = race_data.get("status")
-        resolved = {
-            u: b for u, b in user_bets.items()
-            if b.get("resolved_at") or race_status in ("closed", "resolved")
-        }
-        if not resolved:
-            continue
-
+        race_id = key.partition(":")[0]
         race_info = race_data_manager.get_race_by_id(race_id)
         if not race_info:
             continue
-
-        races_with_bets[race_id] = {
+        races_with_bets[key] = {
             "race_info": race_info,
-            "race_bet_info": {"status": race_status},
-            "bet_count": len(resolved),
+            "race_bet_info": {"status": race_status, "session": key.partition(":")[2] or "Race"},
+            "bet_count": len(user_bets),
             "bets": [
                 {"username": u, **bet_to_view(b, short_names)}
-                for u, b in resolved.items()
+                for u, b in user_bets.items()
             ],
         }
 

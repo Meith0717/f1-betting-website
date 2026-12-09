@@ -60,5 +60,15 @@ class NotificationService:
             logger.warning("Failed to send push notification: %s", title)
         return result.get("success", False)
 
+    def send_results_notification(self, race_id: str, race_name: str = None) -> bool:
+        """Announce that official results for a race are available.
+        Called once, at the moment a session transitions to resolved."""
+        return self.send_race_notification({
+            "race_id": race_id,
+            "race_name": race_name or race_id,
+            "session_type": "Results",
+            "offset": "results_ready",
+        })
+
 
 notification_service = NotificationService()

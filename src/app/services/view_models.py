@@ -29,18 +29,42 @@ def race_date(race: Dict) -> str:
     return race.get("date", "")
 
 
+def _ids_and_points(entries) -> tuple:
+    """Split stored pick entries into (driver_ids, points-or-None).
+    Plain id (active bet) or {"driver", "points"} (resolved bet)."""
+    ids, points = [], []
+    for e in entries or []:
+        if isinstance(e, dict):
+            ids.append(e.get("driver"))
+            points.append(e.get("points"))
+        else:
+            ids.append(e)
+            points.append(None)
+    return ids, points
+
+
 def bet_to_view(bet: Dict, short_names: Dict[str, str]) -> Dict:
-    """Shape one stored bet for templates (short driver names, points, results)."""
+    """Shape one stored bet for templates (short driver names, per-pick points)."""
+    drivers, drivers_points = _ids_and_points(bet.get("drivers"))
+    fl = bet.get("fastest_lap")
+    fl_id = fl.get("driver") if isinstance(fl, dict) else fl
+    fl_points = fl.get("points") if isinstance(fl, dict) else None
+    # Legacy resolved bets (stored before points were integrated) still carry
+    # points_breakdown — fall back to it so old data renders correctly.
+    legacy = bet.get("points_breakdown")
+    if legacy and all(p is None for p in drivers_points):
+        drivers_points = [legacy.get(f"position_{i + 1}") for i in range(len(drivers))]
+        if fl_points is None:
+            fl_points = legacy.get("fastest_lap")
     return {
-        "drivers": bet.get("drivers", []),
-        "drivers_short": [short_names.get(d, d) for d in bet.get("drivers", [])],
-        "fastest_lap": bet.get("fastest_lap"),
-        "fastest_lap_short": short_names.get(
-            bet.get("fastest_lap"), bet.get("fastest_lap", "-")
-        ),
+        "drivers": drivers,
+        "drivers_short": [short_names.get(d, d) for d in drivers],
+        "drivers_points": drivers_points,
+        "fastest_lap": fl_id,
+        "fastest_lap_short": short_names.get(fl_id, fl_id or "-"),
+        "fastest_lap_points": fl_points,
+        "perfect_podium": bet.get("perfect_podium"),
         "points_awarded": bet.get("points_awarded"),
-        "points_breakdown": bet.get("points_breakdown", {}),
-        "resolved_at": bet.get("resolved_at"),
         "created_at": bet.get("created_at"),
         "actual_results": bet.get("actual_results"),
         "actual_results_short": (
@@ -76,8 +100,13 @@ def _race_entry(race_id: str, info: Dict, race_info: Dict, resolution_service,
                 short_names: Dict[str, str], username: str = None) -> Dict:
     """One dashboard/detail entry for a closed or resolved race."""
     user_bets = info.get("user_bets", {})
-    # When filtering by user, only include their own bet
-    display_bets = {username: user_bets[username]} if username and username in user_bets else user_bets
+    # When filtering by user, show only their own bet — never fall back to
+    # everyone's bets when they didn't bet on this race (bet_count/has_others
+    # still reflect the other players for the details link)
+    if username:
+        display_bets = {username: user_bets[username]} if username in user_bets else {}
+    else:
+        display_bets = user_bets
     return {
         "race_info": race_info,
         "race_bet_info": info,
@@ -94,18 +123,18 @@ def _race_entry(race_id: str, info: Dict, race_info: Dict, resolution_service,
     }
 
 
-def build_race_detail(race_id: str, bet_service, race_manager, resolution_service=None) -> Optional[Dict]:
-    """Dashboard-shaped entry for a single race (all users' bets), or None if the
-    race has no closed/resolved bet pool. Reads only this race's data — unlike
-    build_betting_dashboard, which processes every race."""
-    info = bet_service.load_all().get("race_bets", {}).get(race_id)
+def build_race_detail(key: str, bet_service, race_manager, resolution_service=None) -> Optional[Dict]:
+    """Dashboard-shaped entry for a single pool key (race_id[:session]), or None
+    if it has no closed/resolved bet pool. Reads only this pool's data."""
+    info = bet_service.load_all().get("race_bets", {}).get(key)
     if not info or info.get("status") not in ("closed", "resolved"):
         return None
+    race_id = key.partition(":")[0]
     race_info = race_manager.get_race_by_id(race_id) or {"name": f"Race {race_id}", "id": race_id}
     if race_info.get("canceled"):
         return None
     return _race_entry(
-        race_id, info, race_info, resolution_service,
+        key, info, race_info, resolution_service,
         race_manager.get_driver_short_names(),
     )
 
@@ -124,25 +153,29 @@ def build_betting_dashboard(bet_service, race_manager, resolution_service=None, 
     short_names = race_manager.get_driver_short_names()
 
     combined: Dict = {}
-    for race_id, info in race_bets.items():
+    seen_races = set()
+    for key, info in race_bets.items():
         if info.get("status") not in ("closed", "resolved"):
             continue
+        race_id = key.partition(":")[0]
         race_info = race_dict.get(race_id) or {"name": f"Race {race_id}", "id": race_id}
         if race_info.get("canceled"):
             continue
-        combined[race_id] = _race_entry(
-            race_id, info, race_info, resolution_service, short_names, username
+        seen_races.add(race_id)
+        combined[key] = _race_entry(
+            key, info, race_info, resolution_service, short_names, username
         )
 
-    # Include past races with no bet entry at all
+    # Include past races with no bet pool at all (empty Race pool)
     now = timezone_utils.utc_now()
     for race_id, race_info in race_dict.items():
-        if race_id in combined or race_info.get("canceled"):
+        if race_id in seen_races or race_info.get("canceled"):
             continue
         race_dt = race_manager.get_race_datetime(race_info)
         if race_dt and race_dt <= now:
-            combined[race_id] = _race_entry(
-                race_id, {"status": "closed", "user_bets": {}}, race_info, None, short_names
+            key = bet_service.bet_key(race_id)  # "<race_id>:Race"
+            combined[key] = _race_entry(
+                key, {"status": "closed", "user_bets": {}}, race_info, None, short_names
             )
 
     # Sort all races newest first by actual race date
@@ -165,6 +198,7 @@ def build_overview_context(bet_service, race_manager, username: str, next_race, 
         "next_session_iso": "",
         "next_race_iso": "",
     }
+    ctx["user_score"] = 0  # set by caller if user_service is available
 
     if next_race:
         ctx["can_bet"] = bet_service.can_bet_on_race(next_race.get("id"), username)
@@ -181,10 +215,10 @@ def build_overview_context(bet_service, race_manager, username: str, next_race, 
     short_names = race_manager.get_driver_short_names()
     teams = race_manager.get_driver_teams()
 
-    for race_id, bet_data in user_bets.items():
+    for key, bet_data in user_bets.items():
+        race_id = key.partition(":")[0]
         race_info = race_manager.get_race_by_id(race_id)
-        race_bet_info = all_bets.get("race_bets", {}).get(race_id, {})
-        status = race_bet_info.get("status", "active")
+        status = all_bets.get("race_bets", {}).get(key, {}).get("status", "active")
 
         if status in ("closed", "resolved") or (race_info and race_info.get("canceled")):
             continue

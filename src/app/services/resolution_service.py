@@ -7,6 +7,7 @@ monolithic BettingManager.resolve_* methods.
 """
 
 import json
+from datetime import timedelta
 from typing import Dict, List, Optional
 
 from ..core import SqliteStore
@@ -29,20 +30,17 @@ class ResolutionService:
     def __init__(
         self,
         bet_service=None,
-        user_service=None,
         race_manager=None,
         results_cache: SqliteStore = None,
     ):
         self._cache = results_cache or SqliteStore("race_results", default={})
         self._bet_service = bet_service
-        self._user_service = user_service
         self._race_manager = race_manager
         self._scoring: Optional[ScoringEngine] = None
 
-    def set_dependencies(self, bet_service, user_service, race_manager) -> None:
+    def set_dependencies(self, bet_service, race_manager) -> None:
         """Inject dependencies after construction to avoid circular imports."""
         self._bet_service = bet_service
-        self._user_service = user_service
         self._race_manager = race_manager
         self._scoring = ScoringEngine(self._load_driver_teams())
 
@@ -72,15 +70,16 @@ class ResolutionService:
         race_id: str,
         top3_drivers: List[str],
         fastest_lap_driver: Optional[str] = None,
+        session: str = "Race",
     ) -> Dict[str, dict]:
         """
-        Resolve a race given the actual top-3 drivers and fastest lap.
+        Resolve a session of a race given the actual top-3 drivers and fastest lap.
 
         Returns:
             {username: {"total": int, "breakdown": {...}}}
         """
         if len(top3_drivers) != 3:
-            logger.warning("Invalid results for %s: %d drivers", race_id, len(top3_drivers))
+            logger.warning("Invalid results for %s/%s: %d drivers", race_id, session, len(top3_drivers))
             return {}
 
         if not self._scoring:
@@ -90,28 +89,41 @@ class ResolutionService:
             top3_drivers, self._scoring.driver_teams, fastest_lap_driver
         )
 
+        key = self._bet_service.bet_key(race_id, session)
         data = self._bet_service.load_all()
-        race_entry = data["race_bets"].get(race_id, {})
-        user_bets = race_entry.get("user_bets", {})
+        entry = data["race_bets"].get(key, {})
+        user_bets = entry.get("user_bets", {})
 
         summary = {}
         for username, bet in user_bets.items():
             result = self._scoring.calculate(bet, actual)
+            bd = result["breakdown"]
+            # Enrich the stored bet in place: points live next to each pick
+            # (drivers/fastest_lap become {driver, points} objects) instead of
+            # a separate points_breakdown dict. Idempotent on re-resolve.
+            bet["drivers"] = [
+                {"driver": ScoringEngine._driver_id(d), "points": bd.get(f"position_{i + 1}", 0)}
+                for i, d in enumerate(bet.get("drivers", []))
+            ]
+            fl = bet.get("fastest_lap")
+            bet["fastest_lap"] = (
+                {"driver": ScoringEngine._driver_id(fl), "points": bd.get("fastest_lap", 0)}
+                if fl else None
+            )
+            bet["perfect_podium"] = bd.get("perfect_podium", 0)
             bet["points_awarded"] = result["total_points"]
-            bet["points_breakdown"] = result["breakdown"]
-            data["race_bets"][race_id]["user_bets"][username] = bet
+            bet.pop("points_breakdown", None)
+            entry["user_bets"][username] = bet
             summary[username] = result
 
-        # Mark race as resolved
-        if race_id in data["race_bets"]:
-            data["race_bets"][race_id]["status"] = "resolved"
-            data["race_bets"][race_id]["resolved_at"] = timezone_utils.now_iso()
+        # Mark the session pool as resolved
+        if key in data["race_bets"]:
+            data["race_bets"][key]["status"] = "resolved"
+            data["race_bets"][key]["resolved_at"] = timezone_utils.now_iso()
 
         self._bet_service.save_all(data)
-
-        # Update user scores
-        for username, result in summary.items():
-            self._user_service.add_score(username, result["total_points"], race_id)
+        # Scores are not stored on users — the leaderboard derives them from
+        # the points_awarded values just written into the bets.
 
         return summary
 
@@ -195,8 +207,9 @@ class ResolutionService:
             key=cls._position,
         )
 
-    def resolve_from_api(self, race_id: str) -> bool:
-        """Resolve a race using F1 API results."""
+    def resolve_from_api(self, race_id: str, session: str = "Race") -> bool:
+        """Resolve a session of a race using F1 API results. On the transition to
+        'resolved', announce the results once (recent races only)."""
         results = self.get_results(race_id)
         if not results or len(results.get("results", [])) < 3:
             logger.error("Insufficient results for %s", race_id)
@@ -210,8 +223,26 @@ class ResolutionService:
         if results.get("overall_fastest_lap"):
             fl = results["overall_fastest_lap"].get("driverId")
 
-        summary = self.resolve_with_results(race_id, top3, fl)
+        data = self._bet_service.load_all()
+        entry = data.get("race_bets", {}).get(self._bet_service.bet_key(race_id, session), {})
+        was_resolved = entry.get("status") == "resolved"
+
+        summary = self.resolve_with_results(race_id, top3, fl, session=session)
+        if not was_resolved:
+            self._notify_results_if_recent(race_id)
         return True  # resolved (even if no bets)
+
+    def _notify_results_if_recent(self, race_id: str) -> None:
+        """Send the results notification at the resolve transition — but only for
+        recent races, so backfilled resolutions (app was down) stay silent."""
+        from .notification_service import notification_service
+
+        race = self._race_manager.get_race_by_id(race_id) if self._race_manager else None
+        race_dt = self._race_manager.get_race_datetime(race) if race else None
+        if race_dt and timezone_utils.utc_now() - race_dt <= timedelta(hours=24):
+            notification_service.send_results_notification(
+                race_id, race.get("name", race_id) if race else race_id
+            )
 
     def _transform(self, api_response: Dict, race_id: str, api_url: str) -> Dict:
         """Transform Ergast-format results response into our standard format."""

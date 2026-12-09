@@ -65,6 +65,7 @@ def index():
         overview = build_overview_context(
             bet_service, race_data_manager, username, next_race, next_session
         )
+        overview["user_score"] = user_service.get_score(username)
 
         return render_template(
             "user/overview.html",

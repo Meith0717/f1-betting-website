@@ -50,13 +50,13 @@
                 {{ bet.drivers_short[pos] if bet.drivers_short and bet.drivers_short|length > pos else '—' }}
                 {% if bet.drivers and bet.drivers|length > pos %}<span class="team-info">({{ driver_teams.get(bet.drivers[pos], '?') }})</span>{% endif %}
               </span>
-              {% if race_status == 'resolved' and rr and bet.points_breakdown %}
+              {% if race_status == 'resolved' and rr and bet.points_awarded is not none %}
               <span class="row-right">
                 <span class="actual-result">
                   {{ rr.top3[pos].driver_short if rr.top3 and rr.top3|length > pos else '-' }}
                   {% if rr.top3 and rr.top3|length > pos %}<span class="team-info">({{ rr.top3[pos].team }})</span>{% endif %}
                 </span>
-                <span class="points-badge">+{{ bet.points_breakdown['position_' ~ (pos + 1)] }}</span>
+                <span class="points-badge">+{{ bet.drivers_points[pos] }}</span>
               </span>
               {% endif %}
             </div>
@@ -64,10 +64,10 @@
             <div class="bet-prediction-row">
               <span class="prediction-position">{{ icons.icon('clock') }}</span>
               <span class="prediction-driver">{{ bet.fastest_lap_short or '—' }}</span>
-              {% if race_status == 'resolved' and rr and bet.points_breakdown %}
+              {% if race_status == 'resolved' and rr and bet.points_awarded is not none %}
               <span class="row-right">
                 <span class="actual-result">{{ rr.fastest_lap_short or '-' }}</span>
-                <span class="points-badge">+{{ bet.points_breakdown.fastest_lap }}</span>
+                <span class="points-badge">+{{ bet.fastest_lap_points }}</span>
               </span>
               {% endif %}
             </div>

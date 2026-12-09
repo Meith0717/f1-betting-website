@@ -9,6 +9,7 @@ from ..race_data_manager import race_data_manager
 from ..event_manager import event_manager
 from ..push_manager import push_manager
 from ..services.user_service import user_service
+from ..services.bet_service import bet_service
 from ..services.mail_service import mail_service
 from ..services.invite_service import invite_service
 from ..services.mail_templates import invite_email_html
@@ -100,7 +101,7 @@ def admin_dashboard():
     return render_template(
         "admin/dashboard.html",
         users=users,
-        total_points=sum(u.get("score", 0) for u in users.values()),
+        total_points=user_service.total_points(),
         races=race_data_manager.get_all_races(),
         active_event_count=len(event_manager.list_events()),
     )
@@ -281,9 +282,9 @@ def send_test_notification(username):
 @admin_bp.route("/reset-all-points", methods=["POST"])
 @admin_required
 def reset_all_points():
-    """Reset all user scores to 0."""
-    user_service.reset_all_scores()
-    flash("All user points have been reset to 0!", "success")
+    """Reset all points: clears awarded points on every bet (scores derive from bets)."""
+    cleared = bet_service.clear_awarded_points()
+    flash(f"All user points have been reset to 0! ({cleared} bets cleared)", "success")
     return redirect(url_for("admin.admin_users"))
 
 
