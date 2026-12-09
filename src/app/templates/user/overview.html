@@ -88,10 +88,17 @@
       <h3 class="season-over-title">Season {{ season_year }} Complete</h3>
       <p class="card-subtitle">{{ icons.icon('flag') }} Chequered flag — the season is over</p>
       {% if sorted_users %}
-      <div class="season-champion">
-        <span class="rank-label">{{ icons.icon('crown') }} Champion</span>
-        <span class="season-champion-name">{{ sorted_users[0][0] }}</span>
-        <span class="card-subtitle">{{ sorted_users[0][1].score }} pts</span>
+      <div class="season-podium">
+        {% for idx in [1, 0, 2] %}
+        {% if sorted_users|length > idx %}
+        <div class="podium-entry podium-{{ idx + 1 }}">
+          <span class="podium-pos">{{ idx + 1 }}</span>
+          <span class="podium-icon">{{ icons.icon('podium') if idx == 0 else icons.icon('driver') }}</span>
+          <span class="podium-name">{{ sorted_users[idx][0] }}</span>
+          <span class="podium-pts">{{ sorted_users[idx][1].score }} pts</span>
+        </div>
+        {% endif %}
+        {% endfor %}
       </div>
       {% endif %}
       <p class="season-over-you">You finished <strong>#{{ user_rank or '—' }}</strong> with <strong>{{ user_score }} pts</strong></p>
