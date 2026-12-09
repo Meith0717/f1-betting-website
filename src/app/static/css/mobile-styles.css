@@ -628,20 +628,16 @@ select.form-control {
 .stat-link { font-size: 13px; }
 
 /* ---------- Leaderboard ---------- */
-.mobile-leaderboard { display: flex; flex-direction: column; gap: 6px; }
+.mobile-leaderboard { display: flex; flex-direction: column; }
 .leaderboard-item {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
-  background: rgba(31, 31, 37, 0.35);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  border-radius: var(--radius);
-  border: 1px solid transparent;
-  transition: all var(--transition);
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
 }
-.leaderboard-item.current-user { border-color: var(--primary); background: var(--primary-soft); }
+.leaderboard-item:last-child { border-bottom: none; padding-bottom: 0; }
+.leaderboard-item.current-user .username { color: var(--primary); }
 .leaderboard-rank { display: flex; align-items: center; gap: 4px; min-width: 36px; }
 .rank-number { font-size: 15px; font-weight: 800; color: var(--text-secondary); }
 .rank-medal .icon { width: 18px; height: 18px; color: var(--accent); }
@@ -1047,29 +1043,17 @@ hr.my-4 { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
 /*****************************
 * Leaderboard podium ranks
 *****************************/
-.leaderboard-item.rank-1 {
-  background: linear-gradient(135deg, rgba(255, 215, 0, 0.15), rgba(255, 215, 0, 0.05));
-  border-color: rgba(255, 215, 0, 0.4);
-}
 .leaderboard-item.rank-1 .rank-number,
-.leaderboard-item.rank-1 .rank-medal .icon { color: #ffd700; }
-.leaderboard-item.rank-1 .score-value { color: #ffd700; }
+.leaderboard-item.rank-1 .rank-medal .icon,
+.leaderboard-item.rank-1 .score-value { color: var(--gold); }
 
-.leaderboard-item.rank-2 {
-  background: linear-gradient(135deg, rgba(192, 192, 192, 0.12), rgba(192, 192, 192, 0.04));
-  border-color: rgba(192, 192, 192, 0.35);
-}
 .leaderboard-item.rank-2 .rank-number,
-.leaderboard-item.rank-2 .rank-medal .icon { color: #c0c0c0; }
-.leaderboard-item.rank-2 .score-value { color: #c0c0c0; }
+.leaderboard-item.rank-2 .rank-medal .icon,
+.leaderboard-item.rank-2 .score-value { color: var(--silver); }
 
-.leaderboard-item.rank-3 {
-  background: linear-gradient(135deg, rgba(205, 127, 50, 0.12), rgba(205, 127, 50, 0.04));
-  border-color: rgba(205, 127, 50, 0.35);
-}
 .leaderboard-item.rank-3 .rank-number,
-.leaderboard-item.rank-3 .rank-medal .icon { color: #cd7f32; }
-.leaderboard-item.rank-3 .score-value { color: #cd7f32; }
+.leaderboard-item.rank-3 .rank-medal .icon,
+.leaderboard-item.rank-3 .score-value { color: var(--bronze); }
 
 .danger-zone { border-color: rgba(255, 82, 82, 0.3); }
 .danger-zone .card-title .icon { color: var(--danger); }

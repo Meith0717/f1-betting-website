@@ -107,7 +107,6 @@ def leaderboard():
         sorted_users=user_service.get_leaderboard(),
         user_rank=user_service.get_rank(username),
         latest_race=latest,
-        latest_race_id=next((rid for rid, r in races.items() if r.get("bets")), None),
         driver_teams=race_data_manager.get_driver_teams(),
     )
 

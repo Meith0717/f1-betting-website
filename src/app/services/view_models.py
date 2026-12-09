@@ -120,22 +120,6 @@ def _race_entry(race_id: str, info: Dict, race_info: Dict,
     }
 
 
-def build_race_detail(key: str, bet_service, race_manager) -> Optional[Dict]:
-    """Dashboard-shaped entry for a single pool key (race_id[:session]), or None
-    if it has no closed/resolved bet pool. Reads only this pool's data."""
-    info = bet_service.load_all().get("race_bets", {}).get(key)
-    if not info or info.get("status") not in ("closed", "resolved"):
-        return None
-    race_id = key.partition(":")[0]
-    race_info = race_manager.get_race_by_id(race_id) or {"name": f"Race {race_id}", "id": race_id}
-    if race_info.get("canceled"):
-        return None
-    return _race_entry(
-        key, info, race_info,
-        race_manager.get_driver_short_names(),
-    )
-
-
 def build_betting_dashboard(bet_service, race_manager, username: str = None) -> Dict:
     """
     Build {race_id: entry} for the betting dashboard — all past closed/resolved

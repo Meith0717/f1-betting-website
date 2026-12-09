@@ -4,7 +4,7 @@ from ..core.logger import get_logger
 from ..race_data_manager import race_data_manager
 from ..services import bet_service, user_service, resolution_service
 from ..services.view_models import (
-    build_betting_dashboard, build_race_detail, race_summary,
+    build_betting_dashboard, race_summary,
 )
 
 logger = get_logger(__name__)
@@ -42,30 +42,6 @@ def betting_dashboard():
         races=races,
         is_admin=user_service.is_admin(username),
         driver_short_names=race_data_manager.get_driver_short_names(),
-        driver_teams=race_data_manager.get_driver_teams(),
-    )
-
-
-@betting_bp.route("/betting/race/<race_id>")
-@login_required
-def race_bet_details(race_id):
-    """Show all users' bets for a single race."""
-    username = session["username"]
-    race_data = build_race_detail(race_id, bet_service, race_data_manager)
-    if not race_data:
-        flash("No bets found for this race", "error")
-        return redirect(url_for("betting.betting_dashboard"))
-
-    back = request.args.get("back")
-    back_url = url_for("main.leaderboard") if back == "leaderboard" else url_for("betting.betting_history")
-
-    return render_template(
-        "betting/race_detail.html",
-        username=username,
-        race_data=race_data,
-        race_id=race_id,
-        back_url=back_url,
-        is_admin=user_service.is_admin(username),
         driver_teams=race_data_manager.get_driver_teams(),
     )
 
