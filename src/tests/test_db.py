@@ -72,14 +72,16 @@ class TestMigration:
 
         imported = migrate_json_to_db(data_dir=data_dir, db=db)
         assert set(imported) == {"users", "races"}
-        assert SqliteStore("users", db=db).load()["users"]["bob"]["score"] == 5
+        # legacy score is dropped on import — scores are derived from bets now
+        bob = SqliteStore("users", db=db).load()["users"]["bob"]
+        assert "score" not in bob and bob["anonymous"] is False
         assert SqliteStore("races", db=db).load()["races"][0]["id"] == "r1"
         assert "bets" not in db.doc_names()
 
         # idempotent: second run imports nothing, existing data untouched
-        SqliteStore("users", db=db).save({"users": {"bob": {"score": 9}}})
+        SqliteStore("users", db=db).save({"users": {"bob": {"custom": 1}}})
         assert migrate_json_to_db(data_dir=data_dir, db=db) == {}
-        assert SqliteStore("users", db=db).load()["users"]["bob"]["score"] == 9
+        assert SqliteStore("users", db=db).load()["users"]["bob"]["custom"] == 1
 
     def test_missing_files_are_skipped(self, tmp_path):
         db = Database(str(tmp_path / "app.db"))
