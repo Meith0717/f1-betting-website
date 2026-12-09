@@ -90,7 +90,6 @@ class UserService:
         user = {
             "password": self.hash_password(password),
             "email": None,
-            "email_notifications": False,
             "last_login": None,
             "is_admin": is_admin,
         }
