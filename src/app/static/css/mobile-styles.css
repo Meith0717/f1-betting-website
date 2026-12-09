@@ -827,9 +827,9 @@ hr.my-4 { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
 .season-over-icon .icon { width: 56px; height: 56px; color: var(--primary); }
 .season-over-title { font-size: 26px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; margin: 0; }
 .season-podium { display: flex; align-items: flex-end; justify-content: center; gap: 8px; width: 100%; margin: 8px 0; }
-.podium-entry { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
-.podium-entry.podium-1 { padding: 22px 6px; border-color: var(--gold); }
-.podium-entry.podium-2 { border-color: var(--silver); }
+.podium-entry { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.podium-entry.podium-1 { padding: 24px 6px; border-color: var(--gold); }
+.podium-entry.podium-2 { padding: 17px 6px; border-color: var(--silver); }
 .podium-entry.podium-3 { border-color: var(--bronze); }
 .podium-pos { font-size: 22px; font-weight: 800; line-height: 1; }
 .podium-1 .podium-pos { font-size: 30px; color: var(--gold); }
