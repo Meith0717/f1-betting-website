@@ -258,9 +258,13 @@ h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; }
   color: var(--text);
   letter-spacing: -0.02em;
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .page-title-icon { width: 24px; height: 24px; color: var(--primary); }
@@ -300,7 +304,8 @@ h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
 }
 
 .card-title {
@@ -310,6 +315,9 @@ h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; }
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .card-title .icon { color: var(--primary); }
@@ -665,6 +673,7 @@ select.form-control {
   color: #fff;
   width: 30px;
   height: 30px;
+  flex-shrink: 0;
   border-radius: var(--radius-full);
   display: flex;
   align-items: center;
