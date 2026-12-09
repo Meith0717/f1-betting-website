@@ -61,6 +61,28 @@ def test_scoring_system():
     assert result_4["total_points"] == 1
 
 
+def test_team_point_when_driver_missing_from_team_map():
+    """A correct driver must always earn the team point too (same driver =
+    same team), even if the driver is missing from the driver_teams mapping.
+    Regression: Abu Dhabi 2026 — driver matched but map lookup returned None,
+    so only 1 of the 2 deserved points was awarded."""
+    engine = ScoringEngine({})  # empty mapping — driver unknown
+    user_bet = {"drivers": ["ver", "ham", "lec"], "fastest_lap": "ver"}
+    actual = {
+        "results": [
+            {"driverId": "ver", "teamId": "red_bull"},
+            {"driverId": "ham", "teamId": "mercedes"},
+            {"driverId": "lec", "teamId": "ferrari"},
+        ],
+        "overall_fastest_lap": {"driverId": "ver"},
+    }
+    result = engine.calculate(user_bet, actual)
+    # every position: driver + team = 2, plus fastest lap + perfect podium
+    assert result["total_points"] == 8
+    assert result["breakdown"]["position_1"] == 2
+    assert result["breakdown"]["perfect_podium"] == 1
+
+
 if __name__ == "__main__":
     test_scoring_system()
     print("All scoring tests passed!")

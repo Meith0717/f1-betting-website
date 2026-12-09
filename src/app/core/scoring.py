@@ -79,15 +79,21 @@ class ScoringEngine:
             actual_team = actual_teams[i]
             bet_team = self.driver_teams.get(bet_driver)
 
-            if bet_driver == actual_driver:
+            # Same driver implies same team, so a correct driver always
+            # earns the team point too — even if the driver is missing from
+            # (or stale in) the driver_teams mapping.
+            driver_ok = bet_driver == actual_driver
+            team_ok = driver_ok or (bet_team is not None and bet_team == actual_team)
+
+            if driver_ok:
                 points += 1
                 breakdown[f"position_{i + 1}"] += 1
 
-            if bet_team is not None and bet_team == actual_team:
+            if team_ok:
                 points += 1
                 breakdown[f"position_{i + 1}"] += 1
 
-            if bet_driver != actual_driver or bet_team != actual_team:
+            if not (driver_ok and team_ok):
                 perfect_podium = False
 
         if bet_fastest_lap and bet_fastest_lap == actual_fastest_lap:
