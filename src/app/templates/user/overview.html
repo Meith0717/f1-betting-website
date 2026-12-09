@@ -9,7 +9,7 @@
   </div>
 
   <!-- Rank Card (hidden when the season is over — the season card shows rank/score) -->
-  {% if not season_over %}
+  {% if not season_over or not has_bet_data %}
   <div class="card rank-card">
     <div class="card-content rank-card-content">
       <div class="rank-info">
@@ -80,7 +80,7 @@
       {% endif %}
     </div>
   </div>
-  {% elif season_over %}
+  {% elif season_over and has_bet_data %}
   <!-- Season Over Hero Card -->
   <div class="card season-over-card">
     <div class="card-content season-over-hero">
@@ -107,10 +107,19 @@
       <p class="season-over-bye">Happy to see you next season!</p>
     </div>
   </div>
+  {% elif season_over %}
+  <!-- Season Break (season over but no bet data — e.g. fresh start after archiving) -->
+  <div class="card season-over-card">
+    <div class="card-content season-over-hero">
+      <span class="season-over-icon">{{ icons.icon('flag') }}</span>
+      <h3 class="season-over-title">Season Break</h3>
+      <p class="card-subtitle">No bets yet — the new season's calendar appears here automatically.</p>
+    </div>
+  </div>
   {% endif %}
 
   <!-- Betting Card (hidden when the season is over) -->
-  {% if not season_over %}
+  {% if not season_over or not has_bet_data %}
   <div class="card">
     <div class="card-header">
       <h3 class="card-title">{{ icons.icon('money') }} Betting</h3>
