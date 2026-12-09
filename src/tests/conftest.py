@@ -17,17 +17,24 @@ from app.race_data_manager import RaceDataManager
 
 @pytest.fixture(scope="session", autouse=True)
 def isolated_data_files(tmp_path_factory):
-    """Redirect all singleton JsonStores to temp files so tests never touch real data."""
-    import tempfile, os
-    from app.core import JsonStore
-    from app.services import bet_service, user_service, resolution_service
+    """Redirect all singleton stores to one temp SQLite DB so tests never touch real data."""
+    from app.core.db import Database, SqliteStore
+    from app.services import (
+        bet_service, user_service, resolution_service, invite_service, mail_service,
+    )
     from app.push_manager import push_manager
+    from app.race_data_manager import race_data_manager
 
-    tmp = tmp_path_factory.mktemp("test_data")
-    bet_service._store = JsonStore(str(tmp / "bets.json"), default={"race_bets": {}, "metadata": {}})
-    user_service._store = JsonStore(str(tmp / "users.json"), default={"users": {}})
-    resolution_service._cache = JsonStore(str(tmp / "race_results.json"), default={})
-    push_manager._store = JsonStore(str(tmp / "push_subscriptions.json"), default={"subscriptions": {}})
+    db = Database(str(tmp_path_factory.mktemp("test_data") / "test.db"))
+    bet_service._store = SqliteStore("bets", default={"race_bets": {}, "metadata": {}}, db=db)
+    user_service._store = SqliteStore("users", default={"users": {}}, db=db)
+    resolution_service._cache = SqliteStore("race_results", default={}, db=db)
+    push_manager._store = SqliteStore("push_subscriptions", default={"subscriptions": {}}, db=db)
+    invite_service._store = SqliteStore("invites", default={"invites": {}}, db=db)
+    mail_service._store = SqliteStore("mail_config", default={"smtp": {}}, db=db)
+    race_data_manager._races_store = SqliteStore("races", default={"races": []}, db=db)
+    race_data_manager._canceled_store = SqliteStore("canceled", default={"canceled_race_ids": []}, db=db)
+    race_data_manager._drivers_store = SqliteStore("drivers", default={"drivers": []}, db=db)
     yield
 
 
@@ -73,16 +80,11 @@ def bet_service(app):
 
 
 @pytest.fixture(scope="function")
-def race_data_manager(app):
-    """Provide a race data manager instance for testing."""
+def race_data_manager(app, tmp_path):
+    """Provide a race data manager instance backed by a temp SQLite DB."""
     with app.app_context():
-        test_data_file = "/tmp/test_races.json"
-        manager = RaceDataManager(data_file=test_data_file)
-
+        manager = RaceDataManager(db_path=str(tmp_path / "races.db"))
         yield manager
-
-        if os.path.exists(test_data_file):
-            os.remove(test_data_file)
 
 
 @pytest.fixture

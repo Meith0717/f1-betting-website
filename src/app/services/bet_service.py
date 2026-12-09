@@ -5,11 +5,10 @@ Extracted from the monolithic BettingManager. Handles only the bet data
 itself — scoring lives in core/scoring.py, resolution in resolution_service.py.
 """
 
-import os
 from datetime import timedelta
 from typing import Dict, List, Optional
 
-from ..core import JsonStore
+from ..core import SqliteStore
 from ..core.logger import get_logger
 from ..timezone_utils import timezone_utils
 
@@ -19,13 +18,9 @@ logger = get_logger(__name__)
 class BetService:
     """Manages bet storage and lifecycle."""
 
-    def __init__(self, data_file: str = None, race_manager=None):
-        if data_file is None:
-            data_file = os.path.join(
-                os.path.dirname(os.path.dirname(__file__)), "data", "bets.json"
-            )
-        self._store = JsonStore(
-            data_file,
+    def __init__(self, store: SqliteStore = None, race_manager=None):
+        self._store = store or SqliteStore(
+            "bets",
             default={
                 "race_bets": {},
                 "metadata": {"created_at": timezone_utils.now_iso(), "version": "1.0"},

@@ -1,8 +1,8 @@
 """
 Push Notification Manager for F1 Betting Website.
-Manages Web Push subscriptions stored in JSON files via JsonStore.
+Manages Web Push subscriptions stored in the SQLite 'push_subscriptions' store.
 
-Structure of push_subscriptions.json:
+Document structure:
 {
   "subscriptions": {
     "username1": [
@@ -14,10 +14,9 @@ Structure of push_subscriptions.json:
 """
 
 import json
-from pathlib import Path
 from typing import Dict, List
 
-from .core import JsonStore, config
+from .core import SqliteStore, config
 from .core.logger import get_logger
 from .timezone_utils import timezone_utils
 
@@ -33,13 +32,11 @@ except ImportError:
 
 
 class PushManager:
-    """Manager for Web Push subscriptions stored in JSON."""
+    """Manager for Web Push subscriptions stored in SQLite."""
 
-    def __init__(self, data_file: str = None):
-        if data_file is None:
-            data_file = Path(__file__).parent / "data" / "push_subscriptions.json"
-        self._store = JsonStore(
-            str(data_file),
+    def __init__(self, store: SqliteStore = None):
+        self._store = store or SqliteStore(
+            "push_subscriptions",
             default={
                 "subscriptions": {},
                 "metadata": {

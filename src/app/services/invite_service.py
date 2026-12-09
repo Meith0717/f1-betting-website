@@ -2,17 +2,16 @@
 Invite service — signed, expiring, single-use invite tokens.
 
 Tokens are self-contained (itsdangerous, signed with SECRET_KEY) and
-additionally tracked by hash in data/invites.json so each link works once.
+additionally tracked by hash in the SQLite 'invites' store so each link works once.
 """
 
 import hashlib
-import os
 from datetime import datetime, timedelta
 from typing import Dict, Optional
 
 from itsdangerous import URLSafeTimedSerializer
 
-from ..core import JsonStore, config
+from ..core import SqliteStore, config
 from ..core.logger import get_logger
 from ..timezone_utils import timezone_utils
 
@@ -23,12 +22,8 @@ INVITE_MAX_AGE = 24 * 3600  # 24 hours
 
 
 class InviteService:
-    def __init__(self, data_file: str = None):
-        if data_file is None:
-            data_file = os.path.join(
-                os.path.dirname(os.path.dirname(__file__)), "data", "invites.json"
-            )
-        self._store = JsonStore(data_file, default={"invites": {}})
+    def __init__(self, store: SqliteStore = None):
+        self._store = store or SqliteStore("invites", default={"invites": {}})
 
     @staticmethod
     def _serializer() -> URLSafeTimedSerializer:

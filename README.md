@@ -81,7 +81,7 @@ chmod +x build.sh
 │   ├── requirements.txt          # + requirements-dev.txt (pytest)
 │   ├── app/
 │   │   ├── __init__.py           # app factory, blueprints, Jinja filters, static cache-busting
-│   │   ├── core/                 # config (incl. APP_TIMEZONE), JsonStore (atomic JSON + backup), logger (app.log + events.log), ScoringEngine
+│   │   ├── core/                 # config (incl. APP_TIMEZONE), db.py (SQLite stores + JSON migration), logger (app.log + events.log), ScoringEngine
 │   │   ├── services/             # bet_service, user_service, resolution_service, notification_service, view_models
 │   │   ├── routes/               # main, auth, betting, admin, notifications, system (blueprints)
 │   │   ├── race_data_manager.py  # races/drivers/cancellations + Jolpica API client
@@ -113,21 +113,23 @@ chmod +x build.sh
 
 ---
 
-## Data Files
+## Data Storage
 
-JSON file storage in `src/app/data/` (atomic writes with backup/restore, mode 0600):
+All data lives in a single **SQLite database** (`app.db`, WAL mode) in `src/app/data/` — one JSON document per named store in a `stores` table:
 
-- `races.json` — season schedule + sessions (race IDs are preserved across API updates)
-- `users.json` — accounts, scores, score history
-- `bets.json` — all bets grouped by race
-- `drivers.json` — drivers + teams
-- `race_results.json` — cached API results per race
-- `push_subscriptions.json` — push subscriptions per user
-- `canceled.json` — canceled race IDs
-- `mail_config.json` — SMTP settings (password stored locally, masked in the UI)
-- `invites.json` — issued invite tokens (sha256 hashes) with used-flag
+- `races` — season schedule + sessions (race IDs are preserved across API updates)
+- `users` — accounts, scores, score history
+- `bets` — all bets grouped by race
+- `drivers` — drivers + teams
+- `race_results` — cached API results per race
+- `push_subscriptions` — push subscriptions per user
+- `canceled` — canceled race IDs
+- `mail_config` — SMTP settings (password stored locally, masked in the UI)
+- `invites` — issued invite tokens (sha256 hashes) with used-flag
 
-`src/app/data/`, `data/` and `instance/` are gitignored — never commit real user data. In production the container bind-mounts `./data` and `./instance` from the repo root.
+The database path defaults to `<data dir>/app.db` and can be overridden with the `DATABASE_PATH` (or `DATA_DIR`) env var. On startup (`wsgi.py`/`run.py`, or manually via `cd src && python migrate_to_db.py`) any legacy `data/*.json` files are imported once, store by store, skipping stores that already exist — the migration is idempotent.
+
+`src/app/data/`, `data/` and `instance/` are gitignored — never commit real user data. In production the container bind-mounts `./data` and `./instance` from the repo root, so the database file is backed up together with the rest of `./data`.
 
 ---
 
@@ -138,7 +140,7 @@ JSON file storage in `src/app/data/` (atomic writes with backup/restore, mode 06
 cd src
 ./build.sh                 # or: python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-python -m pytest tests/    # 32 tests; singleton stores are redirected to temp files, real data is never touched
+python -m pytest tests/    # 52 tests; singleton stores are redirected to a temp SQLite DB, real data is never touched
 ```
 
 ### Code Style

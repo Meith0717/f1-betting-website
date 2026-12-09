@@ -1,18 +1,17 @@
 """
 Mail service — sends emails over a configurable SMTP server.
 
-Settings are stored in data/mail_config.json (admin UI) and can be
+Settings are stored in the SQLite 'mail_config' store (admin UI) and can be
 overridden/fallback via env vars: MAIL_HOST, MAIL_PORT, MAIL_USER,
 MAIL_PASSWORD, MAIL_FROM, MAIL_USE_TLS.
 """
 
-import os
 import smtplib
 import ssl
 from email.message import EmailMessage
 from typing import Dict, Optional
 
-from ..core import JsonStore, config
+from ..core import SqliteStore, config
 from ..core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -21,12 +20,8 @@ logger = get_logger(__name__)
 class MailService:
     """SMTP mailer with persisted settings and env fallback."""
 
-    def __init__(self, data_file: str = None):
-        if data_file is None:
-            data_file = os.path.join(
-                os.path.dirname(os.path.dirname(__file__)), "data", "mail_config.json"
-            )
-        self._store = JsonStore(data_file, default={"smtp": {}})
+    def __init__(self, store: SqliteStore = None):
+        self._store = store or SqliteStore("mail_config", default={"smtp": {}})
 
     # -- Settings -----------------------------------------------------------
 

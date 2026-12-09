@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from app.core import JsonStore
+from app.core.db import Database, SqliteStore
 from app.services import invite_service, user_service
 
 # NB: app.services.__init__ re-exports the `invite_service` instance under the
@@ -19,9 +19,11 @@ invite_module = sys.modules["app.services.invite_service"]
 
 @pytest.fixture()
 def fresh_invite_store():
-    """Redirect the invite store to a temp file for each test."""
+    """Redirect the invite store to a temp SQLite DB for each test."""
     tmp = tempfile.mkdtemp()
-    invite_service._store = JsonStore(os.path.join(tmp, "invites.json"), default={"invites": {}})
+    invite_service._store = SqliteStore(
+        "invites", default={"invites": {}}, db=Database(os.path.join(tmp, "test.db"))
+    )
     yield invite_service
 
 

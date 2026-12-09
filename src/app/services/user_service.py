@@ -5,27 +5,22 @@ Consolidates all user CRUD operations in one place.
 """
 
 import hashlib
-import os
 import secrets
 from datetime import datetime
 from typing import Dict, Optional
 
 import pytz
 
-from ..core import JsonStore, get_logger
+from ..core import SqliteStore, get_logger
 
 logger = get_logger(__name__)
 
 
 class UserService:
-    """Manages user accounts stored in JSON."""
+    """Manages user accounts stored in the SQLite database."""
 
-    def __init__(self, data_file: str = None):
-        if data_file is None:
-            data_file = os.path.join(
-                os.path.dirname(os.path.dirname(__file__)), "data", "users.json"
-            )
-        self._store = JsonStore(data_file, default={"users": {}})
+    def __init__(self, store: SqliteStore = None):
+        self._store = store or SqliteStore("users", default={"users": {}})
 
     # -- Password helpers --------------------------------------------------
 

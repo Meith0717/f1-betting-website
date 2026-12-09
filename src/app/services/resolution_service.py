@@ -7,10 +7,9 @@ monolithic BettingManager.resolve_* methods.
 """
 
 import json
-import os
 from typing import Dict, List, Optional
 
-from ..core import JsonStore
+from ..core import SqliteStore
 from ..core.logger import get_logger
 from ..core.scoring import ScoringEngine
 from ..timezone_utils import timezone_utils
@@ -32,14 +31,9 @@ class ResolutionService:
         bet_service=None,
         user_service=None,
         race_manager=None,
-        results_cache_file: str = None,
+        results_cache: SqliteStore = None,
     ):
-        if results_cache_file is None:
-            results_cache_file = os.path.join(
-                os.path.dirname(os.path.dirname(__file__)),
-                "data", "race_results.json",
-            )
-        self._cache = JsonStore(results_cache_file, default={})
+        self._cache = results_cache or SqliteStore("race_results", default={})
         self._bet_service = bet_service
         self._user_service = user_service
         self._race_manager = race_manager
@@ -53,7 +47,7 @@ class ResolutionService:
         self._scoring = ScoringEngine(self._load_driver_teams())
 
     def _load_driver_teams(self) -> Dict[str, str]:
-        """Build driver_id -> team_id mapping from drivers.json."""
+        """Build driver_id -> team_id mapping from the drivers store."""
         if not self._race_manager:
             return {}
         teams = {}

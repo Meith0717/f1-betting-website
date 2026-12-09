@@ -101,6 +101,23 @@ def display_timezone() -> Optional[str]:
     return _get("APP_TIMEZONE")
 
 
+# -- Data storage ---------------------------------------------------------------
+
+# <src>/app/data — in Docker this is /app/src/app/data, exactly where
+# docker-compose bind-mounts ./data, so the SQLite file is backed up with it.
+_DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
+
+
+def data_dir() -> str:
+    """Directory holding the SQLite database file. Env override: DATA_DIR."""
+    return os.path.normpath(_get("DATA_DIR") or _DATA_DIR)
+
+
+def database_path() -> str:
+    """Path of the SQLite database. Env override: DATABASE_PATH."""
+    return os.path.normpath(_get("DATABASE_PATH") or os.path.join(data_dir(), "app.db"))
+
+
 # -- Mail (SMTP) --------------------------------------------------------------
 
 def mail_host() -> Optional[str]:

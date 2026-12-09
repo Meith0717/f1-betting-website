@@ -1,41 +1,33 @@
 """
 Race data manager — race schedule, drivers, and canceled race tracking.
 
-All persistence goes through JsonStore. Timezone helpers delegate to
-TimezoneUtils. F1 API fetching is isolated in the fetch/transform methods.
+All persistence goes through SqliteStore (one document per store in the
+SQLite database). Timezone helpers delegate to TimezoneUtils. F1 API
+fetching is isolated in the fetch/transform methods.
 """
 
-import os
 from datetime import datetime
 from typing import Dict, List, Optional
 
 import pytz
 
-from .core import JsonStore
+from .core import Database, SqliteStore
 from .core.logger import get_logger
 from .timezone_utils import timezone_utils
 
 logger = get_logger(__name__)
 
-_DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
-
 
 class RaceDataManager:
-    """Manages F1 race, driver, and cancellation data stored in JSON."""
+    """Manages F1 race, driver, and cancellation data stored in SQLite."""
 
-    def __init__(self, data_file: str = None):
-        self._races_store = JsonStore(
-            data_file or os.path.join(_DATA_DIR, "races.json"),
-            default={"races": []},
+    def __init__(self, db_path: str = None):
+        db = Database(db_path)  # lazy — no file is created until first use
+        self._races_store = SqliteStore("races", default={"races": []}, db=db)
+        self._canceled_store = SqliteStore(
+            "canceled", default={"canceled_race_ids": []}, db=db
         )
-        self._canceled_store = JsonStore(
-            os.path.join(_DATA_DIR, "canceled.json"),
-            default={"canceled_race_ids": []},
-        )
-        self._drivers_store = JsonStore(
-            os.path.join(_DATA_DIR, "drivers.json"),
-            default={"drivers": []},
-        )
+        self._drivers_store = SqliteStore("drivers", default={"drivers": []}, db=db)
 
     # -- Timezone delegation -------------------------------------------------
 

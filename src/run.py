@@ -1,3 +1,8 @@
+from app.core.db import migrate_json_to_db
+
+# One-time import of legacy JSON data files into SQLite (no-op once done)
+migrate_json_to_db()
+
 from app import create_app
 
 app = create_app()
