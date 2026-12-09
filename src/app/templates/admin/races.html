@@ -8,6 +8,27 @@
   {% set icon = 'calendar' %}
   {% include '_page_header.html' %}
 
+  <!-- Season State (derived from the schedule) -->
+  <div class="card mobile-admin-section">
+    <div class="card-header">
+      <h2 class="card-title">{{ icons.icon('flag') }} Season {{ season_year or '—' }}</h2>
+      {% if season_over %}
+      <span class="status-indicator resolved">{{ icons.icon('check') }} Season complete</span>
+      {% else %}
+      <span class="status-indicator closed">{{ icons.icon('clock') }} In progress</span>
+      {% endif %}
+    </div>
+    <div class="card-content">
+      {% if season_over %}
+      <p class="text-muted">No upcoming races — the maintenance job is idle; the weekly refresh will pick up the new season automatically.</p>
+      {% elif next_race %}
+      <p class="text-muted">Next race: <strong>{{ next_race.name }}</strong> (R{{ next_race.round }}) — {{ next_race.date|date_fmt }}</p>
+      {% else %}
+      <p class="text-muted">No schedule loaded yet — use Update Races.</p>
+      {% endif %}
+    </div>
+  </div>
+
   <!-- Data Management -->
   <div class="card mobile-admin-section">
     <div class="card-header">

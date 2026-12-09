@@ -116,6 +116,9 @@ def admin_races():
         "admin/races.html",
         races=race_data_manager.get_all_races(),
         canceled_race_ids=race_data_manager.get_canceled_race_ids(),
+        season_over=race_data_manager.is_season_over(),
+        season_year=race_data_manager.get_season_year(),
+        next_race=race_data_manager.get_next_race(),
     )
 
 
