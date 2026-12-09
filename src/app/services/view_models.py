@@ -7,7 +7,6 @@ Keeps data-shaping logic out of route handlers and templates.
 from typing import Dict, Optional, Tuple
 
 from ..timezone_utils import timezone_utils
-from .resolution_service import ResolutionService
 
 
 def race_summary(race: Dict) -> Dict:
@@ -74,29 +73,27 @@ def bet_to_view(bet: Dict, short_names: Dict[str, str]) -> Dict:
     }
 
 
-def _results_view(race_id: str, resolution_service, short_names: Dict[str, str]) -> Optional[Dict]:
-    """Top-3 + fastest-lap view of a race's cached actual results, or None."""
-    if not resolution_service:
-        return None
-    raw = resolution_service.get_results(race_id)
-    if not raw or not raw.get("results"):
+def _results_view(info: Dict, short_names: Dict[str, str]) -> Optional[Dict]:
+    """Top-3 + fastest-lap view of a pool's stored official results, or None."""
+    res = info.get("results")
+    if not res or not res.get("top3"):
         return None
     return {
         "top3": [
             {
-                "driver_short": short_names.get(r.get("driverId"), r.get("driverId")),
-                "team": r.get("teamId"),
+                "driver_short": short_names.get(e.get("driverId"), e.get("driverId")),
+                "team": e.get("teamId"),
             }
-            for r in ResolutionService.classified_results(raw)[:3]
+            for e in res["top3"]
         ],
         "fastest_lap_short": (
-            short_names.get(raw["overall_fastest_lap"]["driverId"])
-            if raw.get("overall_fastest_lap") else None
+            short_names.get(res["fastest_lap"]["driverId"])
+            if res.get("fastest_lap") else None
         ),
     }
 
 
-def _race_entry(race_id: str, info: Dict, race_info: Dict, resolution_service,
+def _race_entry(race_id: str, info: Dict, race_info: Dict,
                 short_names: Dict[str, str], username: str = None) -> Dict:
     """One dashboard/detail entry for a closed or resolved race."""
     user_bets = info.get("user_bets", {})
@@ -111,7 +108,7 @@ def _race_entry(race_id: str, info: Dict, race_info: Dict, resolution_service,
         "race_info": race_info,
         "race_bet_info": info,
         "race_results": (
-            _results_view(race_id, resolution_service, short_names)
+            _results_view(info, short_names)
             if info.get("status") == "resolved" else None
         ),
         "bet_count": len(user_bets),
@@ -123,7 +120,7 @@ def _race_entry(race_id: str, info: Dict, race_info: Dict, resolution_service,
     }
 
 
-def build_race_detail(key: str, bet_service, race_manager, resolution_service=None) -> Optional[Dict]:
+def build_race_detail(key: str, bet_service, race_manager) -> Optional[Dict]:
     """Dashboard-shaped entry for a single pool key (race_id[:session]), or None
     if it has no closed/resolved bet pool. Reads only this pool's data."""
     info = bet_service.load_all().get("race_bets", {}).get(key)
@@ -134,12 +131,12 @@ def build_race_detail(key: str, bet_service, race_manager, resolution_service=No
     if race_info.get("canceled"):
         return None
     return _race_entry(
-        key, info, race_info, resolution_service,
+        key, info, race_info,
         race_manager.get_driver_short_names(),
     )
 
 
-def build_betting_dashboard(bet_service, race_manager, resolution_service=None, username: str = None) -> Dict:
+def build_betting_dashboard(bet_service, race_manager, username: str = None) -> Dict:
     """
     Build {race_id: entry} for the betting dashboard — all past closed/resolved
     races (including those with no bets), sorted newest first by race date.
@@ -163,7 +160,7 @@ def build_betting_dashboard(bet_service, race_manager, resolution_service=None, 
             continue
         seen_races.add(race_id)
         combined[key] = _race_entry(
-            key, info, race_info, resolution_service, short_names, username
+            key, info, race_info, short_names, username
         )
 
     # Include past races with no bet pool at all (empty Race pool)
@@ -175,7 +172,7 @@ def build_betting_dashboard(bet_service, race_manager, resolution_service=None, 
         if race_dt and race_dt <= now:
             key = bet_service.bet_key(race_id)  # "<race_id>:Race"
             combined[key] = _race_entry(
-                key, {"status": "closed", "user_bets": {}}, race_info, None, short_names
+                key, {"status": "closed", "user_bets": {}}, race_info, short_names
             )
 
     # Sort all races newest first by actual race date

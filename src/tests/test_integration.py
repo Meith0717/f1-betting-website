@@ -33,7 +33,7 @@ def test_with_real_data():
         return json.loads(row[0]) if row else {}
 
     driver_data = load_store("drivers")
-    race_results_data = load_store("race_results")
+    bets_data = load_store("bets")
 
     driver_teams = {}
     for driver in driver_data.get("drivers", []):
@@ -42,25 +42,28 @@ def test_with_real_data():
         if driver_id and team_id:
             driver_teams[driver_id] = team_id
 
-    if not driver_teams or not race_results_data:
-        pytest.skip("app.db stores are empty — run update-drivers / update-races first")
+    # Official results now live in the resolved bet pools (top3 + fastest lap)
+    resolved = [
+        (key, info["results"])
+        for key, info in bets_data.get("race_bets", {}).items()
+        if info.get("status") == "resolved" and info.get("results", {}).get("top3")
+    ]
+    if not driver_teams or not resolved:
+        pytest.skip("app.db stores are empty — resolve a race first")
 
     engine = ScoringEngine(driver_teams)
 
-    test_race_id = list(race_results_data.keys())[0]
-    test_results = race_results_data[test_race_id]
+    test_key, test_results = resolved[0]
+    top3_ids = [e["driverId"] for e in test_results["top3"]]
+    fl_id = test_results["fastest_lap"]["driverId"] if test_results.get("fastest_lap") else None
 
     # Build actual results from real data
-    actual = ScoringEngine.build_actual_results(
-        [r["driverId"] for r in test_results["results"][:3]],
-        driver_teams,
-        test_results.get("overall_fastest_lap", {}).get("driverId"),
-    )
+    actual = ScoringEngine.build_actual_results(top3_ids, driver_teams, fl_id)
 
     # Perfect podium test
     perfect_bet = {
-        "drivers": [r["driverId"] for r in test_results["results"][:3]],
-        "fastest_lap": test_results["overall_fastest_lap"]["driverId"],
+        "drivers": top3_ids,
+        "fastest_lap": fl_id,
     }
     result = engine.calculate(perfect_bet, actual)
     assert result["total_points"] == 8, f"Perfect podium should give 8 pts, got {result['total_points']}"
@@ -71,7 +74,7 @@ def test_with_real_data():
     assert result["total_points"] >= 0
 
     # Edge case: missing fastest lap in bet
-    no_fl_bet = {"drivers": [r["driverId"] for r in test_results["results"][:3]], "fastest_lap": None}
+    no_fl_bet = {"drivers": top3_ids, "fastest_lap": None}
     result = engine.calculate(no_fl_bet, actual)
     assert result["total_points"] == 7  # 6 for podium + 1 bonus, no FL point
 

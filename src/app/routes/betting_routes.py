@@ -33,7 +33,7 @@ def betting_dashboard():
 
     username = session["username"]
     races = build_betting_dashboard(
-        bet_service, race_data_manager, resolution_service, username=username
+        bet_service, race_data_manager, username=username
     )
 
     return render_template(
@@ -51,7 +51,7 @@ def betting_dashboard():
 def race_bet_details(race_id):
     """Show all users' bets for a single race."""
     username = session["username"]
-    race_data = build_race_detail(race_id, bet_service, race_data_manager, resolution_service)
+    race_data = build_race_detail(race_id, bet_service, race_data_manager)
     if not race_data:
         flash("No bets found for this race", "error")
         return redirect(url_for("betting.betting_dashboard"))

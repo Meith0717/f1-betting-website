@@ -10,7 +10,6 @@ import json
 from datetime import timedelta
 from typing import Dict, List, Optional
 
-from ..core import SqliteStore
 from ..core.logger import get_logger
 from ..core.scoring import ScoringEngine
 from ..timezone_utils import timezone_utils
@@ -31,9 +30,7 @@ class ResolutionService:
         self,
         bet_service=None,
         race_manager=None,
-        results_cache: SqliteStore = None,
     ):
-        self._cache = results_cache or SqliteStore("race_results", default={})
         self._bet_service = bet_service
         self._race_manager = race_manager
         self._scoring: Optional[ScoringEngine] = None
@@ -116,10 +113,20 @@ class ResolutionService:
             entry["user_bets"][username] = bet
             summary[username] = result
 
-        # Mark the session pool as resolved
+        # Mark the session pool as resolved and store the official results
+        # (top 3 + fastest lap only) beside the user_bets — no separate cache
         if key in data["race_bets"]:
             data["race_bets"][key]["status"] = "resolved"
             data["race_bets"][key]["resolved_at"] = timezone_utils.now_iso()
+            data["race_bets"][key]["results"] = {
+                "top3": [
+                    {"driverId": d, "teamId": self._scoring.driver_teams.get(d)}
+                    for d in top3_drivers
+                ],
+                "fastest_lap": (
+                    {"driverId": fastest_lap_driver} if fastest_lap_driver else None
+                ),
+            }
 
         self._bet_service.save_all(data)
         # Scores are not stored on users — the leaderboard derives them from
@@ -130,7 +137,12 @@ class ResolutionService:
     # -- F1 API integration -------------------------------------------------
 
     def fetch_from_api(self, race_id: str) -> Optional[Dict]:
-        """Fetch race results from Jolpica (api.jolpi.ca) and cache them."""
+        """Fetch race results from Jolpica (api.jolpi.ca).
+
+        Results are not cached separately: on a successful resolve only the
+        top 3 + fastest lap are stored in the bet pool (see resolve_with_results).
+        Failures/empty responses are never persisted, so a transient error does
+        not block future resolution attempts."""
         import requests
 
         if not self._race_manager:
@@ -152,24 +164,22 @@ class ResolutionService:
                 return None
             transformed = self._transform(resp.json(), race_id, url)
             if not transformed.get("results"):
-                # Never cache failures — a transient error must not block
-                # future resolution attempts forever
-                logger.error("No results in API response for %s, not caching", race_id)
+                logger.error("No results in API response for %s", race_id)
                 return None
-            cache = self._cache.load()
-            cache[race_id] = transformed
-            self._cache.save(cache)
             return transformed
         except Exception as e:
             logger.error("Error fetching results for %s: %s", race_id, e)
             return None
 
-    def get_results(self, race_id: str) -> Optional[Dict]:
-        """Get cached results, or fetch from API if not cached (or cache is an error)."""
-        cached = self._cache.load().get(race_id)
-        if cached and cached.get("results"):
-            return self._normalize_driver_ids(cached)
-        return self.fetch_from_api(race_id)
+    def get_pool_results(self, race_id: str, session: str = "Race") -> Optional[Dict]:
+        """The stored top-3 + fastest-lap results of a resolved pool, or None."""
+        if not self._bet_service:
+            return None
+        key = self._bet_service.bet_key(race_id, session)
+        entry = self._bet_service.load_all().get("race_bets", {}).get(key, {})
+        if entry.get("status") != "resolved":
+            return None
+        return entry.get("results") or None
 
     @staticmethod
     def _normalize_driver_ids(results: Dict) -> Dict:
@@ -210,10 +220,11 @@ class ResolutionService:
     def resolve_from_api(self, race_id: str, session: str = "Race") -> bool:
         """Resolve a session of a race using F1 API results. On the transition to
         'resolved', announce the results once (recent races only)."""
-        results = self.get_results(race_id)
+        results = self.fetch_from_api(race_id)
         if not results or len(results.get("results", [])) < 3:
             logger.error("Insufficient results for %s", race_id)
             return False
+        results = self._normalize_driver_ids(results)
 
         top3 = [r["driverId"] for r in self.classified_results(results)[:3] if r.get("driverId")]
         if len(top3) < 3:
