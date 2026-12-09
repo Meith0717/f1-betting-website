@@ -91,7 +91,6 @@ class UserService:
             "password": self.hash_password(password),
             "email": None,
             "email_notifications": False,
-            "created_at": datetime.now(pytz.UTC).isoformat(),
             "last_login": None,
             "is_admin": is_admin,
         }
@@ -186,7 +185,7 @@ class UserService:
 
         def key(item):
             name, user = item
-            total, reached = scores.get(name, (0, user.get("created_at", "")))
+            total, reached = scores.get(name, (0, ""))
             return (-total, reached)
 
         board = sorted(users.items(), key=key)

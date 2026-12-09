@@ -34,10 +34,6 @@
           <span>{% if users[username].is_admin %}{{ icons.icon('crown') }} Administrator{% else %}{{ icons.icon('user') }} Regular User{% endif %}</span>
         </div>
         <div class="profile-info-item">
-          <strong>Member Since:</strong>
-          <span>{{ icons.icon('calendar') }} {{ users[username].created_at[:10]|date_fmt }}</span>
-        </div>
-        <div class="profile-info-item">
           <strong>Last Login:</strong>
           <span>{{ icons.icon('clock') }} {{ users[username].last_login[:10]|date_fmt if users[username].last_login else 'First time' }}</span>
         </div>
