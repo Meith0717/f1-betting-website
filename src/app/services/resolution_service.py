@@ -68,9 +68,13 @@ class ResolutionService:
         top3_drivers: List[str],
         fastest_lap_driver: Optional[str] = None,
         session: str = "Race",
+        top3_teams: Optional[List[Optional[str]]] = None,
     ) -> Dict[str, dict]:
         """
         Resolve a session of a race given the actual top-3 drivers and fastest lap.
+
+        top3_teams: race-time constructor per podium driver (from the results
+        API), parallel to top3_drivers. Falls back to the drivers store mapping.
 
         Returns:
             {username: {"total": int, "breakdown": {...}}}
@@ -82,9 +86,17 @@ class ResolutionService:
         if not self._scoring:
             self.refresh_driver_teams()
 
-        actual = ScoringEngine.build_actual_results(
-            top3_drivers, self._scoring.driver_teams, fastest_lap_driver
-        )
+        teams = self._scoring.driver_teams
+        if top3_teams is None:
+            top3_teams = [teams.get(d) for d in top3_drivers]
+        actual = {
+            "results": [
+                {"driverId": d, "teamId": t}
+                for d, t in zip(top3_drivers, top3_teams)
+            ],
+        }
+        if fastest_lap_driver:
+            actual["overall_fastest_lap"] = {"driverId": fastest_lap_driver}
 
         key = self._bet_service.bet_key(race_id, session)
         data = self._bet_service.load_all()
@@ -99,7 +111,11 @@ class ResolutionService:
             # (drivers/fastest_lap become {driver, points} objects) instead of
             # a separate points_breakdown dict. Idempotent on re-resolve.
             bet["drivers"] = [
-                {"driver": ScoringEngine._driver_id(d), "points": bd.get(f"position_{i + 1}", 0)}
+                {
+                    "driver": ScoringEngine._driver_id(d),
+                    "team": (d.get("team") if isinstance(d, dict) else None) or teams.get(ScoringEngine._driver_id(d)),
+                    "points": bd.get(f"position_{i + 1}", 0),
+                }
                 for i, d in enumerate(bet.get("drivers", []))
             ]
             fl = bet.get("fastest_lap")
@@ -120,8 +136,8 @@ class ResolutionService:
             data["race_bets"][key]["resolved_at"] = timezone_utils.now_iso()
             data["race_bets"][key]["results"] = {
                 "top3": [
-                    {"driver": d, "team": self._scoring.driver_teams.get(d)}
-                    for d in top3_drivers
+                    {"driver": d, "team": t}
+                    for d, t in zip(top3_drivers, top3_teams)
                 ],
                 "fastest_lap": (
                     {"driver": fastest_lap_driver} if fastest_lap_driver else None
@@ -226,9 +242,12 @@ class ResolutionService:
             return False
         results = self._normalize_driver_ids(results)
 
-        top3 = [r["driverId"] for r in self.classified_results(results)[:3] if r.get("driverId")]
+        classified = [r for r in self.classified_results(results) if r.get("driverId")][:3]
+        top3 = [r["driverId"] for r in classified]
         if len(top3) < 3:
             return False
+        # Race-time constructor straight from the results API
+        top3_teams = [r.get("teamId") for r in classified]
 
         fl = None
         if results.get("overall_fastest_lap"):
@@ -238,7 +257,9 @@ class ResolutionService:
         entry = data.get("race_bets", {}).get(self._bet_service.bet_key(race_id, session), {})
         was_resolved = entry.get("status") == "resolved"
 
-        summary = self.resolve_with_results(race_id, top3, fl, session=session)
+        summary = self.resolve_with_results(
+            race_id, top3, fl, session=session, top3_teams=top3_teams
+        )
         if not was_resolved:
             self._notify_results_if_recent(race_id)
         return True  # resolved (even if no bets)

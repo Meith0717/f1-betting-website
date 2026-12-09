@@ -23,11 +23,18 @@ class ScoringEngine:
 
     @staticmethod
     def _driver_id(entry) -> Optional[str]:
-        """Driver id from a bet entry — plain id (bet placed) or
-        {"driver": id, "points": n} (bet resolved and enriched)."""
+        """Driver id from a bet entry — plain id (legacy bet) or
+        {"driver": id, "team": ..., "points": n} (stored bet)."""
         if isinstance(entry, dict):
             return entry.get("driver")
         return entry
+
+    def _team_id(self, entry) -> Optional[str]:
+        """Team of a bet pick: the team snapshotted at bet time if present,
+        else derived from the current driver_teams mapping (legacy bets)."""
+        if isinstance(entry, dict) and entry.get("team"):
+            return entry["team"]
+        return self.driver_teams.get(self._driver_id(entry))
 
     def calculate(
         self, user_bet: Dict, actual_results: Dict
@@ -63,27 +70,27 @@ class ScoringEngine:
         )
 
         perfect_podium = True
-        bet_drivers = [self._driver_id(d) for d in user_bet.get("drivers", [])]
+        bet_entries = user_bet.get("drivers", [])
         bet_fastest_lap = self._driver_id(user_bet.get("fastest_lap"))
 
         for i in range(3):
-            if i >= len(bet_drivers):
+            if i >= len(bet_entries):
                 continue
 
-            bet_driver = bet_drivers[i]
+            entry = bet_entries[i]
+            bet_driver = self._driver_id(entry)
             if i >= len(actual_positions):
                 perfect_podium = False
                 continue
 
             actual_driver = actual_positions[i]
             actual_team = actual_teams[i]
-            bet_team = self.driver_teams.get(bet_driver)
+            # Team as snapshotted on the bet — a driver who changed teams
+            # mid-season no longer matches the race-time team, by design.
+            bet_team = self._team_id(entry)
 
-            # Same driver implies same team, so a correct driver always
-            # earns the team point too — even if the driver is missing from
-            # (or stale in) the driver_teams mapping.
             driver_ok = bet_driver == actual_driver
-            team_ok = driver_ok or (bet_team is not None and bet_team == actual_team)
+            team_ok = bet_team is not None and bet_team == actual_team
 
             if driver_ok:
                 points += 1
@@ -100,7 +107,7 @@ class ScoringEngine:
             points += 1
             breakdown["fastest_lap"] = 1
 
-        if perfect_podium and len(bet_drivers) >= 3:
+        if perfect_podium and len(bet_entries) >= 3:
             points += 1
             breakdown["perfect_podium"] = 1
 

@@ -101,10 +101,13 @@ class BetService:
 
         data = self.load_all()
         entry = self._pool(data, self.bet_key(race_id, session))
-        # Uniform shape from the start: every pick carries points (0 until the
-        # pool is resolved — the pool's status tells whether they are real).
+        # Uniform shape from the start: every pick carries its team (snapshot at
+        # bet time, so a mid-season team change can't corrupt the scoring later)
+        # and points (0 until the pool is resolved — the pool's status tells
+        # whether they are real).
+        teams = self._race_manager.get_driver_teams() if self._race_manager else {}
         entry["user_bets"][username] = {
-            "drivers": [{"driver": d, "points": 0} for d in drivers],
+            "drivers": [{"driver": d, "team": teams.get(d), "points": 0} for d in drivers],
             "fastest_lap": {"driver": fastest_lap, "points": 0},
             "perfect_podium": 0,
             "points_awarded": 0,
@@ -162,7 +165,11 @@ class BetService:
             for bet in entry.get("user_bets", {}).values():
                 had_points = bool(bet.get("points_awarded"))
                 bet["drivers"] = [
-                    {"driver": d.get("driver", d), "points": 0}
+                    {
+                        "driver": d.get("driver") if isinstance(d, dict) else d,
+                        "team": d.get("team") if isinstance(d, dict) else None,
+                        "points": 0,
+                    }
                     for d in bet.get("drivers", [])
                 ]
                 fl = bet.get("fastest_lap")

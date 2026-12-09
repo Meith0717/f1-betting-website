@@ -53,9 +53,9 @@ def test_score_derived_from_bets(app):
         # stored bet is enriched in place: points next to each pick
         stored = bet_service.load_all()["race_bets"]["test_race_3:Race"]["user_bets"]["test_user1"]
         assert stored["drivers"] == [
-            {"driver": "ver", "points": 2},
-            {"driver": "ham", "points": 2},
-            {"driver": "lec", "points": 2},
+            {"driver": "ver", "team": TEAMS["ver"], "points": 2},
+            {"driver": "ham", "team": TEAMS["ham"], "points": 2},
+            {"driver": "lec", "team": TEAMS["lec"], "points": 2},
         ]
         assert stored["fastest_lap"] == {"driver": "ver", "points": 1}
         assert stored["perfect_podium"] == 1

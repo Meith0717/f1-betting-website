@@ -220,15 +220,24 @@ def build_overview_context(bet_service, race_manager, username: str, next_race, 
         if status in ("closed", "resolved") or (race_info and race_info.get("canceled")):
             continue
 
-        drivers = bet_data.get("drivers", [])
+        drivers, _ = _ids_and_points(bet_data.get("drivers"))
+        bet_teams = [
+            e.get("team") if isinstance(e, dict) else None
+            for e in bet_data.get("drivers", [])
+        ]
         ctx["active_bets"].append({
             "race_id": race_id,
             "race_name": race_info.get("name", "Unknown") if race_info else "Unknown",
             "drivers": drivers,
             "drivers_short": [short_names.get(d, d) for d in drivers],
-            "driver_teams": [teams.get(d, "?") for d in drivers],
+            "driver_teams": [t or teams.get(d, "?") for d, t in zip(drivers, bet_teams)],
             "fastest_lap": bet_data.get("fastest_lap"),
-            "fastest_lap_short": short_names.get(bet_data.get("fastest_lap"), "-"),
+            "fastest_lap_short": short_names.get(
+                bet_data["fastest_lap"].get("driver")
+                if isinstance(bet_data.get("fastest_lap"), dict)
+                else bet_data.get("fastest_lap"),
+                "-",
+            ),
             "created_at": bet_data.get("created_at", ""),
         })
 

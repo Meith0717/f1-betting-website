@@ -36,7 +36,7 @@ class TestBetService:
         assert race_id + ":Race" in user_bets
         # uniform shape from placement: picks carry points (0 until resolved)
         assert user_bets[race_id + ":Race"]["drivers"] == [
-            {"driver": d, "points": 0} for d in sample_user_bet["drivers"]
+            {"driver": d, "team": None, "points": 0} for d in sample_user_bet["drivers"]
         ]
         assert user_bets[race_id + ":Race"]["fastest_lap"] == {"driver": sample_user_bet["fastest_lap"], "points": 0}
         assert user_bets[race_id + ":Race"]["points_awarded"] == 0
@@ -90,6 +90,11 @@ class TestBetService:
         bet_service.place_bet(
             username, race_id, perfect_bet_drivers, perfect_fastest_lap
         )
+
+        # The bet stores the team snapshot beside each driver at placement time
+        stored = bet_service.load_all()["race_bets"][bet_service.bet_key(race_id)]["user_bets"][username]
+        assert all(set(e) == {"driver", "team", "points"} for e in stored["drivers"])
+        assert all(e["points"] == 0 for e in stored["drivers"])
 
         actual_results_drivers = [
             sample_actual_results["results"][0]["driverId"],
@@ -356,7 +361,7 @@ class TestEdgeCases:
         user_bets = bet_service.get_user_bets(username)
         assert race_id + ":Race" in user_bets
         assert user_bets[race_id + ":Race"]["drivers"] == [
-            {"driver": d, "points": 0} for d in ["leclerc", "verstappen", "hamilton"]
+            {"driver": d, "team": None, "points": 0} for d in ["leclerc", "verstappen", "hamilton"]
         ]
 
 

@@ -61,13 +61,19 @@ def test_scoring_system():
     assert result_4["total_points"] == 1
 
 
-def test_team_point_when_driver_missing_from_team_map():
-    """A correct driver must always earn the team point too (same driver =
-    same team), even if the driver is missing from the driver_teams mapping.
-    Regression: Abu Dhabi 2026 — driver matched but map lookup returned None,
-    so only 1 of the 2 deserved points was awarded."""
-    engine = ScoringEngine({})  # empty mapping — driver unknown
-    user_bet = {"drivers": ["ver", "ham", "lec"], "fastest_lap": "ver"}
+def test_team_point_comes_from_stored_bet_team():
+    """The team point uses the team snapshotted on the bet at placement time,
+    not a lookup at resolve time. Regression: Abu Dhabi 2026 — the driver
+    was missing from the resolve-time mapping, so the team point was lost."""
+    engine = ScoringEngine({})  # empty mapping — must not matter anymore
+    user_bet = {
+        "drivers": [
+            {"driver": "ver", "team": "red_bull", "points": 0},
+            {"driver": "ham", "team": "mercedes", "points": 0},
+            {"driver": "lec", "team": "ferrari", "points": 0},
+        ],
+        "fastest_lap": {"driver": "ver", "points": 0},
+    }
     actual = {
         "results": [
             {"driverId": "ver", "teamId": "red_bull"},
@@ -81,6 +87,35 @@ def test_team_point_when_driver_missing_from_team_map():
     assert result["total_points"] == 8
     assert result["breakdown"]["position_1"] == 2
     assert result["breakdown"]["perfect_podium"] == 1
+
+
+def test_mid_season_team_change_loses_team_point():
+    """Driver correct but moved teams since the bet: driver point only,
+    no team point, no perfect-podium bonus."""
+    engine = ScoringEngine({"ver": "red_bull"})  # current mapping (stale for the bet)
+    user_bet = {
+        "drivers": [
+            {"driver": "ver", "team": "aston_martin", "points": 0},  # bet-time team
+            {"driver": "ham", "team": "mercedes", "points": 0},
+            {"driver": "lec", "team": "ferrari", "points": 0},
+        ],
+        "fastest_lap": {"driver": "ver", "points": 0},
+    }
+    actual = {
+        "results": [
+            {"driverId": "ver", "teamId": "red_bull"},  # race-time team (API)
+            {"driverId": "ham", "teamId": "mercedes"},
+            {"driverId": "lec", "teamId": "ferrari"},
+        ],
+        "overall_fastest_lap": {"driverId": "ver"},
+    }
+    result = engine.calculate(user_bet, actual)
+    assert result["breakdown"]["position_1"] == 1  # driver only, team mismatch
+    assert result["breakdown"]["position_2"] == 2
+    assert result["breakdown"]["position_3"] == 2
+    assert result["breakdown"]["fastest_lap"] == 1
+    assert result["breakdown"]["perfect_podium"] == 0
+    assert result["total_points"] == 6
 
 
 if __name__ == "__main__":
