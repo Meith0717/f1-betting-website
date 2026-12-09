@@ -140,6 +140,13 @@ class EventManager:
         from .services.resolution_service import resolution_service
 
         logger.info("Running maintenance job")
+        if race_data_manager.is_season_over():
+            # Season finished: don't schedule any race events (notifications,
+            # resolve attempts). The maintenance loop keeps ticking and the
+            # weekly refresh keeps pulling the calendar, so when a new season
+            # appears is_season_over() flips back and scheduling resumes.
+            logger.info("Season is over — skipping race event scheduling (weekly refresh still active)")
+            return
         now = timezone_utils.utc_now()
         window_end = now + timedelta(hours=24)
 
@@ -280,8 +287,11 @@ class EventManager:
         from .services.resolution_service import resolution_service
 
         logger.info("Running weekly refresh")
+        was_season_over = race_data_manager.is_season_over()
         if race_data_manager.update_races_from_api():
             logger.info("Race schedule refreshed from F1 API")
+            if was_season_over and not race_data_manager.is_season_over():
+                logger.info("New season detected — upcoming races found, maintenance job resumes scheduling")
         if race_data_manager.update_drivers_from_api():
             logger.info("Drivers refreshed from F1 API")
             resolution_service.refresh_driver_teams()

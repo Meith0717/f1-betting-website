@@ -64,3 +64,20 @@ def test_race_ids_not_reused_across_seasons(app):
         assert out27["races"][0]["id"] != "bahrain_2026"
         assert out27["races"][0]["id"].endswith("_2027")
         race_data_manager.save_races({"races": []})
+
+
+def test_maintenance_job_idles_when_season_over(app):
+    """Season over: the 12h maintenance job schedules no race events (no
+    notifications, no resolve attempts) — only the weekly refresh keeps
+    ticking to detect a new season."""
+    from app.event_manager import event_manager
+    from app.services import bet_service
+
+    with app.app_context():
+        race_data_manager.save_races({"races": [_race("abu_dhabi_2026", -5)]})
+        bet_service.save_all({"race_bets": {"abu_dhabi_2026:Race": {"status": "closed", "user_bets": {}}}, "metadata": {}})
+        event_manager._events = {}  # isolate
+        event_manager.run_maintenance_job()
+        assert event_manager.list_events() == []
+        race_data_manager.save_races({"races": []})
+        bet_service.save_all({"race_bets": {}, "metadata": {}})
