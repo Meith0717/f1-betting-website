@@ -127,9 +127,9 @@
         <text x="{{ G.L - 6 }}" y="{{ gy + 4 }}" class="chart-label" text-anchor="end">{{ g }}</text>
         {% endfor %}
         {% for bar in chart_delta.bars %}
-        <text x="{{ bar.x + G.bw / 2 }}" y="{{ G.H - 6 }}" class="chart-label" text-anchor="middle">{{ bar.round }}</text>
+        <text x="{{ bar.cx }}" y="{{ G.H - 6 }}" class="chart-label" text-anchor="middle">{{ bar.round }}</text>
         {% for seg in bar.segments %}
-        <rect x="{{ bar.x }}" y="{{ seg.y }}" width="{{ G.bw }}" height="{{ seg.h }}" fill="{{ seg.color }}" rx="2"/>
+        <rect x="{{ seg.x }}" y="{{ seg.y }}" width="{{ G.bw }}" height="{{ seg.h }}" fill="{{ seg.color }}" rx="2"/>
         {% endfor %}
         {% endfor %}
       </svg>

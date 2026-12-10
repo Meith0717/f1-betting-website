@@ -290,7 +290,8 @@ def test_points_per_round_y_scale_uses_round_total(app, client):
         # every segment must stay inside the plot area (y >= top margin 10)
         assert all(float(y) >= 10 - 0.01 for x, y, h in rects), rects
         assert all(float(y) + float(h) <= 240 - 22 + 0.01 for x, y, h in rects), rects
-        # segments of the SAME bar must stack without overlapping (no hiding)
+        # grouped bars: segments sharing an x must not overlap (no hiding),
+        # and different users in the same round must sit at different x
         by_x = {}
         for x, y, h in rects:
             by_x.setdefault(x, []).append((float(y), float(y) + float(h)))
@@ -298,6 +299,8 @@ def test_points_per_round_y_scale_uses_round_total(app, client):
             ranges.sort()
             for (y1, y2), (y3, y4) in zip(ranges, ranges[1:]):
                 assert y2 <= y3 + 0.01, f"overlapping segments in bar x={x}: {ranges}"
+        # round 1 has two users (8 and 3) -> two rects at distinct x positions
+        assert len(by_x) >= 2 and len(rects) == 3  # r1: 2 bars, r2: 1 bar
         user_service.delete("big")
         user_service.delete("small")
         archive_service._store.save({"seasons": {}})

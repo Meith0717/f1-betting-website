@@ -164,28 +164,31 @@ def history():
             for i, (u, _) in enumerate(order)
         ]
         chart["max"] = max((v for s in chart["series"] for v in s["points"]), default=1) or 1
-        # stacked bars: Y scale must fit the max ROUND TOTAL (all users summed),
-        # not the max single-user value — otherwise smaller segments overflow
-        chart_delta["max"] = max((sum(rt.values()) for rt in round_totals), default=1) or 1
-        # Precompute stacked-bar geometry in Python (Jinja set-inside-loop does
-        # not persist across iterations, so stacking must not happen in the
-        # template): one bar per round, segments bottom-up per user
+        # Precompute grouped-bar geometry in Python (Jinja set-inside-loop does
+        # not persist across iterations): per round, one bar per user side by
+        # side, so each user's points are individually readable
         W, H, L, R, T, B = 640, 240, 34, 8, 10, 22
         n = len(rounds)
+        ns = max(len(chart_delta["series"]), 1)
         iw, ih = W - L - R, H - T - B
-        bw = iw / n - 6
+        group_w = iw / n - 6
+        bw = group_w / ns - 2
+        chart_delta["max"] = max((v for s in chart_delta["series"] for v in s["points"]), default=1) or 1
         bars = []
         for i, rt in enumerate(round_totals):
-            x = L + (i / n) * iw + 3
-            stack_y = T + ih
+            gx = L + (i / n) * iw + 3
             segments = []
-            for s in chart_delta["series"]:
+            for j, s in enumerate(chart_delta["series"]):
                 v = s["points"][i] if s["points"] and len(s["points"]) > i else 0
                 if v > 0:
                     seg_h = (v / chart_delta["max"]) * ih
-                    segments.append({"y": round(stack_y - seg_h, 1), "h": round(seg_h, 1), "color": s["color"]})
-                    stack_y -= seg_h
-            bars.append({"x": round(x, 1), "round": rounds[i], "segments": segments})
+                    segments.append({
+                        "x": round(gx + j * (bw + 2), 1),
+                        "y": round(T + ih - seg_h, 1),
+                        "h": round(seg_h, 1),
+                        "color": s["color"],
+                    })
+            bars.append({"round": rounds[i], "cx": round(gx + group_w / 2, 1), "segments": segments})
         chart_delta["bars"] = bars
         chart_delta["geom"] = {"W": W, "H": H, "L": L, "R": R, "T": T, "B": B, "bw": round(bw, 1)}
 
