@@ -7,6 +7,7 @@ Keeps data-shaping logic out of route handlers and templates.
 from typing import Dict, Optional
 
 from ..timezone_utils import timezone_utils
+from .user_service import user_service
 
 
 def season_view_state(race_manager, bet_service) -> str:
@@ -113,11 +114,13 @@ def _race_entry(race_id: str, info: Dict, race_info: Dict,
                 short_names: Dict[str, str], username: str = None) -> Dict:
     """One dashboard/detail entry for a closed or resolved race."""
     user_bets = info.get("user_bets", {})
+    # Pools key off the stable user id; map back to the username for display.
+    uid = user_service.id_of(username) if username else None
     # When filtering by user, show only their own bet — never fall back to
     # everyone's bets when they didn't bet on this race (bet_count/has_others
     # still reflect the other players for the details link)
     if username:
-        display_bets = {username: user_bets[username]} if username in user_bets else {}
+        display_bets = {uid: user_bets[uid]} if uid and uid in user_bets else {}
     else:
         display_bets = user_bets
     return {
@@ -128,10 +131,10 @@ def _race_entry(race_id: str, info: Dict, race_info: Dict,
             if info.get("status") == "resolved" else None
         ),
         "bet_count": len(user_bets),
-        "has_others": len(user_bets) > (1 if username and username in user_bets else 0),
+        "has_others": len(user_bets) > (1 if uid and uid in user_bets else 0),
         "bets": [
-            {"username": uname, **bet_to_view(bd, short_names)}
-            for uname, bd in display_bets.items()
+            {"username": user_service.name_of(k) or k, **bet_to_view(bd, short_names)}
+            for k, bd in display_bets.items()
         ],
     }
 

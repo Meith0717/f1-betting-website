@@ -106,7 +106,7 @@ class ResolutionService:
             user_bets = entry.get("user_bets", {})
 
             summary = {}
-            for username, bet in user_bets.items():
+            for user_id, bet in user_bets.items():  # pools key off the stable user id
                 result = self._scoring.calculate(bet, actual)
                 bd = result["breakdown"]
                 # Enrich the stored bet in place: points live next to each pick
@@ -128,8 +128,8 @@ class ResolutionService:
                 bet["perfect_podium"] = bd.get("perfect_podium", 0)
                 bet["points_awarded"] = result["total_points"]
                 bet.pop("points_breakdown", None)
-                entry["user_bets"][username] = bet
-                summary[username] = result
+                entry["user_bets"][user_id] = bet
+                summary[user_id] = result
 
             # Mark the session pool as resolved and store the official results
             # (top 3 + fastest lap only) beside the user_bets — no separate cache

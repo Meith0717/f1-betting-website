@@ -7,6 +7,7 @@ Consolidates all user CRUD operations in one place.
 import hashlib
 import re
 import secrets
+import uuid
 from datetime import datetime
 from typing import Dict, Optional
 
@@ -89,6 +90,18 @@ class UserService:
         user = self.get(username)
         return bool(user and user.get("is_admin", False))
 
+    def id_of(self, username: str) -> Optional[str]:
+        """Stable id of a user (None if unknown)."""
+        user = self.get(username)
+        return user.get("id") if user else None
+
+    def name_of(self, user_id: str) -> Optional[str]:
+        """Username for a stable id (None if the account is gone)."""
+        for name, u in self.load_all().items():
+            if u.get("id") == user_id:
+                return name
+        return None
+
     def create(
         self,
         username: str,
@@ -100,6 +113,9 @@ class UserService:
         with store_lock():
             users = self.load_all()
             user = {
+                # Stable reference id — bets and other data key off this, so
+                # the username can change or be reused without collisions.
+                "id": uuid.uuid4().hex,
                 "password": self.hash_password(password),
                 "email": email or None,
                 "last_login": None,
@@ -137,11 +153,11 @@ class UserService:
     # -- Scoring (derived from bets — users store no score) ------------------
 
     def _derived_scores(self) -> Dict[str, tuple]:
-        """{username: (total_points, reached_at)} computed from resolved bets.
+        """{user_id: (total_points, reached_at)} computed from resolved bets.
 
-        reached_at = resolved_at of the first race (in resolution order) at
-        which the user's running total equalled their final total — this is
-        the leaderboard tie-break ("who reached the score first").
+        Bets reference users by their stable id. reached_at = resolved_at of
+        the first race (in resolution order) at which the user's running total
+        equalled their final total — the leaderboard tie-break.
         """
         if not self._bet_service:
             return {}
@@ -150,12 +166,12 @@ class UserService:
             if entry.get("status") != "resolved":
                 continue
             resolved_at = entry.get("resolved_at", "")
-            for username, bet in entry.get("user_bets", {}).items():
-                per_user.setdefault(username, []).append(
+            for user_id, bet in entry.get("user_bets", {}).items():
+                per_user.setdefault(user_id, []).append(
                     (resolved_at, bet.get("points_awarded") or 0)
                 )
         out = {}
-        for username, items in per_user.items():
+        for user_id, items in per_user.items():
             items.sort(key=lambda x: x[0])
             total = sum(p for _, p in items)
             cum = 0
@@ -164,12 +180,13 @@ class UserService:
                 cum += points
                 if not reached and cum == total:
                     reached = ts
-            out[username] = (total, reached)
+            out[user_id] = (total, reached)
         return out
 
     def get_score(self, username: str) -> int:
         """User's total points, derived from their resolved bets."""
-        return self._derived_scores().get(username, (0, ""))[0]
+        uid = self.id_of(username)
+        return self._derived_scores().get(uid, (0, ""))[0] if uid else 0
 
     def total_points(self) -> int:
         """Sum of all derived scores (admin dashboard stat)."""
@@ -200,12 +217,12 @@ class UserService:
 
         def key(item):
             name, user = item
-            total, reached = scores.get(name, (0, ""))
+            total, reached = scores.get(user.get("id"), (0, ""))
             return (-total, reached)
 
         board = sorted(users.items(), key=key)
         return [
-            (name, {**user, "score": scores.get(name, (0, ""))[0]})
+            (name, {**user, "score": scores.get(user.get("id"), (0, ""))[0]})
             for name, user in board
         ]
 
@@ -220,3 +237,44 @@ class UserService:
 
 # Singleton
 user_service = UserService()
+
+
+def backfill_user_ids(bet_service, user_service) -> int:
+    """One-time backfill: give every user a stable id and re-key all bet pools'
+    user_bets from username to that id. Bet entries whose owner has no user doc
+    (deleted under an old version) are dropped. Idempotent. Returns users backfilled."""
+    with store_lock():
+        users = user_service.load_all()
+        name_to_id = {}
+        backfilled = 0
+        for name, u in users.items():
+            if not u.get("id"):
+                u["id"] = uuid.uuid4().hex
+                backfilled += 1
+            name_to_id[name] = u["id"]
+        if backfilled:
+            user_service.save_all(users)
+
+        id_set = set(name_to_id.values())
+        data = bet_service.load_all()
+        pools = data.get("race_bets", {})
+        changed = False
+        for entry in pools.values():
+            ub = entry.get("user_bets")
+            if not ub:
+                continue
+            new_ub = {}
+            for k, bet in ub.items():
+                if k in name_to_id:        # legacy username key -> id
+                    new_ub[name_to_id[k]] = bet
+                elif k in id_set:          # already an id
+                    new_ub[k] = bet
+                # else: orphan (owner deleted long ago) -> drop
+            if set(new_ub) != set(ub):
+                changed = True
+                entry["user_bets"] = new_ub
+        if changed:
+            bet_service.save_all(data)
+    if backfilled or changed:
+        logger.info("Backfilled user ids (%d users, bet pools re-keyed)", backfilled)
+    return backfilled

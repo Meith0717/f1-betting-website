@@ -35,9 +35,14 @@ def create_app():
     from .services import bet_service, resolution_service, user_service, notification_service
 
     bet_service.set_race_manager(race_data_manager)
+    bet_service.set_user_service(user_service)
     user_service.set_bet_service(bet_service)
     resolution_service.set_dependencies(bet_service, race_data_manager)
     notification_service.set_push_manager(push_manager)
+
+    # One-time backfill: stable user ids + re-key bet pools (idempotent)
+    from .services.user_service import backfill_user_ids
+    backfill_user_ids(bet_service, user_service)
 
     # Import and register blueprints from routes package
     from .routes import (

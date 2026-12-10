@@ -372,6 +372,9 @@ class TestBettingDashboardFilter:
     def test_my_bets_shows_only_own(self, bet_service, race_data_manager, sample_race_data):
         from app.services.view_models import build_betting_dashboard
 
+        from app.services.user_service import user_service
+        user_service.create("alice", "pw")
+        user_service.create("thierry", "pw")
         race_data_manager.add_race(sample_race_data)
         race_id = sample_race_data["id"]
         key = race_id + ":Race"
@@ -392,3 +395,5 @@ class TestBettingDashboardFilter:
         # unfiltered (race detail / leaderboard) still shows everyone
         dash = build_betting_dashboard(bet_service, race_data_manager)
         assert [b["username"] for b in dash[key]["bets"]] == ["alice"]
+        user_service.delete("alice")
+        user_service.delete("thierry")

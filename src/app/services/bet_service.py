@@ -37,6 +37,7 @@ class BetService:
             },
         )
         self._race_manager = race_manager  # injected to avoid circular import
+        self._user_service = None  # injected: username <-> stable user id
 
     def reset_for_new_season(self) -> bool:
         """Delete all bets at season rollover — each season starts at 0 points.
@@ -56,6 +57,19 @@ class BetService:
     def set_race_manager(self, race_manager) -> None:
         """Inject the race manager (called after both are constructed)."""
         self._race_manager = race_manager
+
+    def set_user_service(self, user_service) -> None:
+        """Inject the user service (to resolve username <-> stable user id)."""
+        self._user_service = user_service
+
+    def _uid(self, username: str) -> str:
+        """Stable user id for a username; falls back to the username itself
+        when no user service is wired (pre-backfill data)."""
+        if self._user_service:
+            uid = self._user_service.id_of(username)
+            if uid:
+                return uid
+        return username
 
     # -- Raw data access ----------------------------------------------------
 
@@ -89,11 +103,12 @@ class BetService:
 
     def get_user_bets(self, username: str) -> Dict[str, dict]:
         """Get all bets for a user, keyed by pool key (race_id[:session])."""
+        uid = self._uid(username)
         result = {}
         for key, pool in self.load_all()["race_bets"].items():
             user_bets = pool.get("user_bets", {})
-            if username in user_bets:
-                result[key] = user_bets[username]
+            if uid in user_bets:
+                result[key] = user_bets[uid]
         return result
 
     def get_race_status(self, race_id: str, session: str = DEFAULT_SESSION) -> Optional[str]:
@@ -123,7 +138,7 @@ class BetService:
             # and points (0 until the pool is resolved — the pool's status tells
             # whether they are real).
             teams = self._race_manager.get_driver_teams() if self._race_manager else {}
-            entry["user_bets"][username] = {
+            entry["user_bets"][self._uid(username)] = {
                 "drivers": [{"driver": d, "team": teams.get(d), "points": 0} for d in drivers],
                 "fastest_lap": {"driver": fastest_lap, "points": 0},
                 "perfect_podium": 0,
@@ -145,13 +160,14 @@ class BetService:
 
     def remove_user_bets(self, username: str) -> int:
         """Remove all of a user's bets across every pool. Returns count removed."""
+        uid = self._uid(username)
         with store_lock():
             data = self.load_all()
             removed = 0
             for key in list(data["race_bets"].keys()):
                 entry = data["race_bets"][key]
-                if username in entry.get("user_bets", {}):
-                    del entry["user_bets"][username]
+                if uid in entry.get("user_bets", {}):
+                    del entry["user_bets"][uid]
                     removed += 1
                     self._drop_empty(data, key)
             if removed:
@@ -162,14 +178,15 @@ class BetService:
 
     def remove_bet(self, username: str, race_id: str, session: str = DEFAULT_SESSION) -> bool:
         """Remove a user's bet from a session pool. Cleans up empty pools."""
+        uid = self._uid(username)
         with store_lock():
             data = self.load_all()
             key = self.bet_key(race_id, session)
             entry = data["race_bets"].get(key)
-            if not entry or username not in entry.get("user_bets", {}):
+            if not entry or uid not in entry.get("user_bets", {}):
                 return False
 
-            del entry["user_bets"][username]
+            del entry["user_bets"][uid]
             self._drop_empty(data, key)
 
             self.save_all(data)
@@ -265,7 +282,7 @@ class BetService:
             return False
 
         if username and self.bet_key(race_id, session) in self.get_user_bets(username):
-            return False
+            return False  # get_user_bets resolves the stable id internally
 
         status = self.get_race_status(race_id, session)
         if status in ("closed", "resolved"):

@@ -43,15 +43,17 @@ def test_score_derived_from_bets(app):
         bet_service.place_bet("test_user2", "test_race_3", ["ver", "alc", "rus"], "ham")  # partial
 
         summary = resolution_service.resolve_with_results("test_race_3", ["ver", "ham", "lec"], "ver")
-        assert summary["test_user1"]["total_points"] == 8
-        assert summary["test_user2"]["total_points"] == 2
+        uid1 = user_service.id_of("test_user1")
+        assert summary[uid1]["total_points"] == 8
+        uid2 = user_service.id_of("test_user2")
+        assert summary[uid2]["total_points"] == 2
 
         # user docs hold no score state anymore
         assert "score" not in user_service.get("test_user1")
         assert "score_history" not in user_service.get("test_user1")
 
         # stored bet is enriched in place: points next to each pick
-        stored = bet_service.load_all()["race_bets"]["test_race_3:Race"]["user_bets"]["test_user1"]
+        stored = bet_service.load_all()["race_bets"]["test_race_3:Race"]["user_bets"][user_service.id_of("test_user1")]
         assert stored["drivers"] == [
             {"driver": "ver", "team": TEAMS["ver"], "points": 2},
             {"driver": "ham", "team": TEAMS["ham"], "points": 2},
@@ -64,7 +66,7 @@ def test_score_derived_from_bets(app):
 
         # re-resolving an enriched bet still scores correctly (engine tolerates both shapes)
         again = resolution_service.resolve_with_results("test_race_3", ["ver", "ham", "lec"], "ver")
-        assert again["test_user1"]["total_points"] == 8
+        assert again[user_service.id_of("test_user1")]["total_points"] == 8
 
         # scores are derived from the resolved bets
         assert user_service.get_score("test_user1") == 8
@@ -113,7 +115,7 @@ def test_recalculate_all_after_result_correction(app):
         try:
             bet_service.place_bet("test_user1", "race_x", ["ver", "ham", "lec"], "ver")
             resolution_service.resolve_with_results("race_x", ["ver", "ham", "lec"], "ver")
-            assert bet_service.load_all()["race_bets"]["race_x:Race"]["user_bets"]["test_user1"]["points_awarded"] == 8
+            assert bet_service.load_all()["race_bets"]["race_x:Race"]["user_bets"][user_service.id_of("test_user1")]["points_awarded"] == 8
 
             # FIA correction: ham actually won, ver 2nd, lec 3rd
             data = bet_service.load_all()
@@ -127,7 +129,7 @@ def test_recalculate_all_after_result_correction(app):
 
             count = resolution_service.recalculate_all()
             assert count == 1
-            bet = bet_service.load_all()["race_bets"]["race_x:Race"]["user_bets"]["test_user1"]
+            bet = bet_service.load_all()["race_bets"]["race_x:Race"]["user_bets"][user_service.id_of("test_user1")]
             # actual [ham, ver, lec]: pos1 bet ver -> 0, pos2 bet ham -> 0,
             # pos3 bet lec -> driver+team = 2, FL ver -> +1
             assert bet["points_awarded"] == 3, bet
