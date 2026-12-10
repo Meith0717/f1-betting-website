@@ -371,17 +371,18 @@ def test_overview_state_after_purge_shows_archive_rank(app, client):
 
         client.post("/login", data={"username": "ov_user", "password": "pw"})
         html = client.get("/").data.decode()
-        assert "Final standings" in html and "Open Archive" in html  # closed shows archive standings + link
-        assert "rank-card" not in html               # no other cards when closed
-        standings = html.split("Final standings")[1].split("</div>\n  </div>")[0]
-        assert "podium-entry" in standings and "7 pts" in standings  # rank/score from archive
+        # closed & no next race -> rank card + hero card only
+        assert "rank-card" in html
+        assert "Season 2026 Complete" in html and "Final Standings" in html
+        hero = html.split("season-over-hero")[1]
+        assert "podium-entry" in hero and "7 pts" in hero  # archive rank/score in the hero
 
         # fresh install: no schedule, no archive -> break
         rdm.save_races({"races": []})
         archive_service._store.save({"seasons": {}})
         assert season_view_state(rdm, archive_service) == "active"  # fresh install: nothing archived
         html = client.get("/").data.decode()
-        assert "rank-card" in html  # active (fresh install) also shows the rank card
+        assert "rank-card" in html and "Season Break" in html  # no next race -> rank + hero (break)
 
         user_service.delete("ov_user")
         bet_service.save_all({"race_bets": {}, "metadata": {}})

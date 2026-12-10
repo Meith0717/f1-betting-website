@@ -8,8 +8,7 @@
     <h1 class="mobile-page-title">{{ icons.icon('driver') }} Welcome, {{ username }}!</h1>
   </div>
 
-  <!-- Rank Card (active only; closed shows the archive standings below) -->
-  {% if view_state == 'active' %}
+  <!-- Rank Card (live in season, from the last archive when closed) -->
   <div class="card rank-card">
     <div class="card-content rank-card-content">
       <div class="rank-info">
@@ -29,22 +28,8 @@
     </div>
   </div>
 
-  {% endif %}
-
-  {% if view_state == 'closed' and archive_year %}
-  <!-- Closed season: final standings of the archived season + link to the archive (nothing else) -->
-  {% include '_archive_season.html' %}
-  <div class="card">
-    <div class="card-content" style="text-align: center;">
-      <a href="{{ url_for('main.history') }}" class="btn btn-primary btn-block">
-        {{ icons.icon('clock') }} Open Archive — Season {{ archive_year }}
-      </a>
-    </div>
-  </div>
-  {% endif %}
-
-  <!-- Next Race Card -->
   {% if next_race %}
+  <!-- Next Race Card -->
   <div class="card">
     <div class="card-header">
       <h3 class="card-title">{{ icons.icon('flag') }} Next Race</h3>
@@ -93,10 +78,8 @@
       {% endif %}
     </div>
   </div>
-  {% endif %}
 
-  <!-- Betting Card (hidden when the season is over) -->
-  {% if view_state == 'active' %}
+  <!-- Betting Card (only when a next race exists) -->
   <div class="card">
     <div class="card-header">
       <h3 class="card-title">{{ icons.icon('money') }} Betting</h3>
@@ -152,7 +135,34 @@
       {% else %}
       <p class="text-muted text-center p-32">No open bets right now. Check the race calendar for upcoming races.</p>
       {% endif %}
+    </div>
+  </div>
+  {% endif %}
+  {% else %}
+  <!-- No next race: hero card as in the season-over view -->
+  <div class="card season-over-card">
+    <div class="card-content season-over-hero">
+      <span class="season-over-icon">{{ icons.icon('trophy') }}</span>
+      <h3 class="season-over-title">{% if season_year %}Season {{ season_year }} Complete{% else %}Season Break{% endif %}</h3>
+      <p class="card-subtitle">{{ icons.icon('flag') }} Chequered flag — no upcoming race</p>
+      {% if sorted_users %}
+      <div class="season-podium">
+        {% for idx in [1, 0, 2] %}
+        {% if sorted_users|length > idx %}
+        <div class="podium-entry podium-{{ idx + 1 }}">
+          <span class="podium-pos">{{ idx + 1 }}</span>
+          <span class="podium-name">{{ sorted_users[idx][0] }}</span>
+          <span class="podium-pts">{{ sorted_users[idx][1].score }} pts</span>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
       {% endif %}
+      <p class="season-over-you">You finished <strong>#{{ user_rank or '—' }}</strong> with <strong>{{ user_score }} pts</strong></p>
+      <a href="{{ url_for('main.history') if season_year else url_for('main.leaderboard') }}" class="btn btn-primary btn-block btn-large">
+        {{ icons.icon('trophy') }} Final Standings
+      </a>
+      <p class="season-over-bye">Happy to see you next season!</p>
     </div>
   </div>
   {% endif %}

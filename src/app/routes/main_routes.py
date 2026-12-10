@@ -76,9 +76,12 @@ def index():
         # in 'active' the live ones
         archive_years = archive_service.get_season_years()
         if view_state == "closed" and archive_years:
+            # closed: rank card + hero show the last archived season
             season_year = archive_years[0]
-            overview["archive_year"] = season_year
-            overview["season_lb"] = _archive_view(season_year)["season_lb"]
+            av = _archive_view(season_year)
+            leaderboard = [
+                (name, {"score": pts}) for name, pts in av["season_lb"]
+            ]
             totals: Dict[str, int] = {}
             for race in archive_service.get_season(season_year).get("races", {}).values():
                 for uid, pts in race.get("totals", {}).items():
