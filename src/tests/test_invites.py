@@ -96,7 +96,7 @@ class TestInviteService:
         links = db.load_doc("links", {})
         assert links["links"]["h1"]["purpose"] == "invite"
         assert links["links"]["h2"]["purpose"] == "password-reset"
-        assert db.load_doc("invites", None) == {"invites": {}}  # legacy doc emptied
+        assert not db.has_doc("invites") and not db.has_doc("password_resets")  # legacy rows deleted
         assert migrate_link_stores(db) == 0  # idempotent
 
 

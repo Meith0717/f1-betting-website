@@ -218,6 +218,13 @@ class Database:
                 rows = conn.execute("SELECT name FROM stores ORDER BY name").fetchall()
         return [r[0] for r in rows]
 
+    def delete_doc(self, name: str) -> bool:
+        """Delete a store row entirely. Returns True if a row was removed."""
+        with closing(self._connect()) as conn:
+            with conn:
+                cur = conn.execute("DELETE FROM stores WHERE name = ?", (name,))
+        return cur.rowcount > 0
+
 
 class SqliteStore:
     """Drop-in replacement for JsonStore: same load()/save() document API,

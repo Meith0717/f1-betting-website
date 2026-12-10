@@ -156,7 +156,7 @@ def migrate_link_stores(db: Database = None) -> int:
                     continue
                 data["links"][h] = {**entry, "purpose": purpose}
                 migrated += 1
-            db.save_doc(old_name, {inner_key: {}})  # empty the legacy doc
+            db.delete_doc(old_name)  # remove the legacy store row entirely
         if migrated:
             links_store.save(data)
     if migrated:

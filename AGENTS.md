@@ -55,7 +55,7 @@ Root: `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `data/` + `instance/`
 - **Season rollover**: accounts/invites/subscriptions persist forever. When a new season is detected (weekly refresh sees `is_season_over()` flip false, or the admin 'Archive season & reset bets' button on /admin/races), `bet_service.reset_for_new_season()` deletes the whole `bets` doc (each season starts at 0; back up `./data/app.db` before a rollover if you ever want old data); the manual admin button additionally calls `race_data_manager.clear_schedule()` (races + drivers + canceled) — the automatic weekly-refresh path doesn't, since it has just pulled the new season's calendar; off-season `check_and_close_expired` creates no empty pools — each season starts at 0 points, and archived data is never read by the app, so shape/rule changes never need migrations.
 
 ## Auth & invites
-- Registration is **invitation-only** (registration password feature was removed). `GET /invite/<token>` → `/register?invite=...`; token = itsdangerous signed (`INVITE_SALT`), **24h expiry** (`INVITE_MAX_AGE`), single-use via sha256 hash in the `invites` SQLite store; consumed on successful registration. First user on a fresh install may register openly and is auto-promoted admin (`ensure_first_admin`).
+- Registration is **invitation-only** (registration password feature was removed). `GET /invite/<token>` → `/register?invite=...`; token = itsdangerous signed (`INVITE_SALT`), **24h expiry** (`INVITE_MAX_AGE`), single-use via sha256 hash in the unified `links` SQLite store (grouped by `purpose`); consumed on successful registration. First user on a fresh install may register openly and is auto-promoted admin (`ensure_first_admin`).
 - Admin creates invites at `/admin/users` (`POST /admin/invites/new`, optional email → sent via mail service from `no-reply@…`).
 - Mail: `services/mail_service.py` (SMTP, STARTTLS/SSL), settings in the `mail_config` SQLite store + `MAIL_*` env fallback, templates in `templates/mail/` via `mail_templates.py`.
 
@@ -121,4 +121,4 @@ Open-source successor of the Ergast F1 API (volunteer-run). Ergast-compatible JS
 ## Known accepted trade-offs
 - Invite token: tiny race between validate/consume (two simultaneous registrations) — accepted.
 - Single gunicorn worker is still required, but now because of the in-process event manager (it must not duplicate), not because of storage — SQLite/WAL would allow multi-worker.
-- The `invites` store prunes entries older than the token lifetime on create.
+- The `links` store prunes entries older than their purpose’s token lifetime on create.
