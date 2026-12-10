@@ -9,7 +9,7 @@
   </div>
 
   <!-- Rank Card (also in 'closed' — then with the archived season's rank/score) -->
-  {% if view_state == 'active' or view_state == 'closed' %}
+  {% if view_state == 'active' or has_archive %}
   <div class="card rank-card">
     <div class="card-content rank-card-content">
       <div class="rank-info">
@@ -80,7 +80,9 @@
       {% endif %}
     </div>
   </div>
-  {% elif view_state == 'closed' and has_archive %}
+  {% endif %}
+
+  {% if view_state == 'closed' and has_archive %}
   <!-- Season archived (e.g. after purging season data): link to the archive -->
   <div class="card season-over-card">
     <div class="card-content season-over-hero">
@@ -94,35 +96,8 @@
       <p class="season-over-bye">Happy to see you next season!</p>
     </div>
   </div>
-  {% elif view_state == 'closed' %}
-  <!-- Season Over Hero Card (season over, not yet archived) -->
-  <div class="card season-over-card">
-    <div class="card-content season-over-hero">
-      <span class="season-over-icon">{{ icons.icon('trophy') }}</span>
-      <h3 class="season-over-title">Season {{ season_year }} Complete</h3>
-      <p class="card-subtitle">{{ icons.icon('flag') }} Chequered flag — the season is over</p>
-      {% if sorted_users %}
-      <div class="season-podium">
-        {% for idx in [1, 0, 2] %}
-        {% if sorted_users|length > idx %}
-        <div class="podium-entry podium-{{ idx + 1 }}">
-          <span class="podium-pos">{{ idx + 1 }}</span>
-          <span class="podium-name">{{ sorted_users[idx][0] }}</span>
-          <span class="podium-pts">{{ sorted_users[idx][1].score }} pts</span>
-        </div>
-        {% endif %}
-        {% endfor %}
-      </div>
-      {% endif %}
-      <p class="season-over-you">You finished <strong>#{{ user_rank or '—' }}</strong> with <strong>{{ user_score }} pts</strong></p>
-      <a href="{{ url_for('main.leaderboard') }}" class="btn btn-primary btn-block btn-large">
-        {{ icons.icon('trophy') }} Final Standings
-      </a>
-      <p class="season-over-bye">Happy to see you next season!</p>
-    </div>
-  </div>
-  {% else %}
-  <!-- Season Break (season over but no bet data — e.g. fresh start after archiving) -->
+  {% elif not next_race %}
+  <!-- Season Break (active but no upcoming race yet — e.g. fresh start) -->
   <div class="card season-over-card">
     <div class="card-content season-over-hero">
       <span class="season-over-icon">{{ icons.icon('flag') }}</span>

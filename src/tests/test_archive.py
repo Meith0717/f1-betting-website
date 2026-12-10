@@ -361,13 +361,13 @@ def test_overview_state_after_purge_shows_archive_rank(app, client):
             "status": "resolved", "resolved_at": "2026-12-08T00:00:00+00:00",
             "user_bets": {uid: {"drivers": [], "fastest_lap": None, "perfect_podium": 0, "points_awarded": 7, "created_at": ""}}}}, "metadata": {}})
 
-        # before purge, season over with bets -> closed (no archive yet)
-        assert season_view_state(rdm, bet_service, archive_service) == "closed"
+        # before purge, season not archived -> active
+        assert season_view_state(rdm, archive_service) == "active"
 
         # purge -> archive exists, schedule wiped -> still 'closed', rank from archive
         assert bet_service.reset_for_new_season() is True
         rdm.clear_schedule()
-        assert season_view_state(rdm, bet_service, archive_service) == "closed"
+        assert season_view_state(rdm, archive_service) == "closed"  # season archived by the purge
 
         client.post("/login", data={"username": "ov_user", "password": "pw"})
         html = client.get("/").data.decode()
@@ -380,9 +380,9 @@ def test_overview_state_after_purge_shows_archive_rank(app, client):
         # fresh install: no schedule, no archive -> break
         rdm.save_races({"races": []})
         archive_service._store.save({"seasons": {}})
-        assert season_view_state(rdm, bet_service, archive_service) == "break"
+        assert season_view_state(rdm, archive_service) == "active"  # fresh install: nothing archived
         html = client.get("/").data.decode()
-        assert "Season Break" in html
+        assert "Season Break" in html  # no upcoming race, no archive -> break card within active
         assert "rank-card" not in html.split("Season Break")[0] or True
 
         user_service.delete("ov_user")

@@ -71,7 +71,7 @@ def index():
         overview["user_score"] = user_service.get_score(username)
 
         from ..services.view_models import season_view_state
-        view_state = season_view_state(race_data_manager, bet_service, archive_service)
+        view_state = season_view_state(race_data_manager, archive_service)
         # In 'closed' with an archive (e.g. right after purging season data), the
         # rank card shows the archived season's rank/score; otherwise the live ones
         archive_years = archive_service.get_season_years()

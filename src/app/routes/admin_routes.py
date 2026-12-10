@@ -100,6 +100,7 @@ def admin_dashboard():
 
     users = user_service.load_all()
     from ..services.view_models import season_view_state
+    from ..services.archive_service import archive_service
 
     return render_template(
         "admin/dashboard.html",
@@ -107,7 +108,7 @@ def admin_dashboard():
         total_points=user_service.total_points(),
         races=race_data_manager.get_all_races(),
         active_event_count=len(event_manager.list_events()),
-        season_state=season_view_state(race_data_manager, bet_service),
+        season_state=season_view_state(race_data_manager, archive_service),
         season_year=race_data_manager.get_season_year(),
     )
 

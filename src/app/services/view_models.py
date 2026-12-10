@@ -10,23 +10,16 @@ from ..timezone_utils import timezone_utils
 from .user_service import user_service
 
 
-def season_view_state(race_manager, bet_service, archive_service=None) -> str:
-    """Derived season state for the UI — one of:
-    - 'active': an upcoming non-canceled race exists (normal bet loop)
-    - 'closed': a season is archived (e.g. right after 'purge season data'),
-      or season over (schedule exists, nothing upcoming) AND bets exist
-    - 'break': everything else — empty/wiped calendar with no archive (fresh install)
+def season_view_state(race_manager, archive_service) -> str:
+    """Derived season state for the UI — exactly two states:
+    - 'closed': the actual season was archived (its year is in the archive;
+      with a wiped calendar after a purge, any archive counts)
+    - 'active': the season is not archived (normal loop, or fresh install)
     """
-    if race_manager.get_next_race():
-        return "active"
-    if archive_service and archive_service.get_season_years():
-        return "closed"
-    if race_manager.is_season_over() and any(
-        pool.get("user_bets")
-        for pool in bet_service.load_all().get("race_bets", {}).values()
-    ):
-        return "closed"
-    return "break"
+    year = race_manager.get_season_year()
+    if year:
+        return "closed" if archive_service.has_season(year) else "active"
+    return "closed" if archive_service.get_season_years() else "active"
 
 
 def race_summary(race: Dict) -> Dict:
