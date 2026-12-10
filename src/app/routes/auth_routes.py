@@ -70,7 +70,6 @@ def register():
     return render_template(
         "auth/register.html",
         invite_token=invite_token if valid_invite else "",
-        invite_email=valid_invite.get("email", "") if valid_invite else "",
     )
 
 
