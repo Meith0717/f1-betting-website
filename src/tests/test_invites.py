@@ -19,10 +19,10 @@ invite_module = sys.modules["app.services.invite_service"]
 
 @pytest.fixture()
 def fresh_invite_store():
-    """Redirect the invite store to a temp SQLite DB for each test."""
+    """Redirect the link store to a temp SQLite DB for each test."""
     tmp = tempfile.mkdtemp()
     invite_service._store = SqliteStore(
-        "invites", default={"invites": {}}, db=Database(os.path.join(tmp, "test.db"))
+        "links", default={"links": {}}, db=Database(os.path.join(tmp, "test.db"))
     )
     yield invite_service
 
@@ -48,8 +48,9 @@ class TestInviteService:
         assert fresh_invite_store.validate("") is None
 
     def test_expired_token_rejected(self, fresh_invite_store, monkeypatch):
+        from app.services.link_service import PURPOSE_CONFIG
         token = fresh_invite_store.create()
-        monkeypatch.setattr(invite_module, "INVITE_MAX_AGE", -1)
+        monkeypatch.setitem(PURPOSE_CONFIG, "invite", {"salt": invite_module.INVITE_SALT, "max_age": -1})
         assert fresh_invite_store.validate(token) is None
 
     def test_wrong_purpose_rejected(self, fresh_invite_store):
@@ -64,19 +65,38 @@ class TestInviteService:
         token = fresh_invite_store.create("a@b.c")
         data = fresh_invite_store._store.load()
         assert token not in str(data)
-        assert len(data["invites"]) == 1
+        assert len(data["links"]) == 1
 
     def test_prune_drops_expired_entries(self, fresh_invite_store):
+        from app.timezone_utils import timezone_utils
         old_hash = "0" * 64
         data = fresh_invite_store._store.load()
-        data["invites"][old_hash] = {
+        data["links"][old_hash] = {
+            "purpose": "invite",
             "email": "old@b.c",
-            "created_at": (invite_module.timezone_utils.utc_now() - timedelta(days=2)).isoformat(),
+            "created_at": (timezone_utils.utc_now() - timedelta(days=2)).isoformat(),
             "used": True,
         }
         fresh_invite_store._store.save(data)
         fresh_invite_store.create("new@b.c")
-        assert old_hash not in fresh_invite_store._store.load()["invites"]
+        assert old_hash not in fresh_invite_store._store.load()["links"]
+
+    def test_migrate_legacy_link_stores(self):
+        """Legacy 'invites'/'password_resets' docs merge into one 'links' doc by purpose."""
+        import os
+        from app.core.db import Database
+        from app.services.link_service import migrate_link_stores
+
+        tmp = tempfile.mkdtemp()
+        db = Database(os.path.join(tmp, "m.db"))
+        db.save_doc("invites", {"invites": {"h1": {"email": "a@b.c", "created_at": "2026-01-01T00:00:00+00:00", "used": False}}})
+        db.save_doc("password_resets", {"resets": {"h2": {"username": "bob", "created_at": "2026-01-01T00:00:00+00:00", "used": False}}})
+        assert migrate_link_stores(db) == 2
+        links = db.load_doc("links", {})
+        assert links["links"]["h1"]["purpose"] == "invite"
+        assert links["links"]["h2"]["purpose"] == "password-reset"
+        assert db.load_doc("invites", None) == {"invites": {}}  # legacy doc emptied
+        assert migrate_link_stores(db) == 0  # idempotent
 
 
 class TestInviteRoutes:
@@ -137,4 +157,4 @@ class TestInviteRoutes:
         r = client.post("/admin/invites/new", data={"email": ""}, follow_redirects=False)
         assert r.status_code == 302
         assert "invite=" not in r.headers["Location"]  # bounced to login, no link created
-        assert fresh_invite_store._store.load()["invites"] == {}
+        assert fresh_invite_store._store.load()["links"] == {}

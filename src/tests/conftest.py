@@ -30,8 +30,9 @@ def isolated_data_files(tmp_path_factory):
     bet_service._store = SqliteStore("bets", default={"race_bets": {}, "metadata": {}}, db=db)
     user_service._store = SqliteStore("users", default={"users": {}}, db=db)
     push_manager._store = SqliteStore("users", default={"users": {}}, db=db)  # shares the users store
-    invite_service._store = SqliteStore("invites", default={"invites": {}}, db=db)
-    password_reset_service._store = SqliteStore("password_resets", default={"resets": {}}, db=db)
+    # both link services share the unified 'links' store
+    invite_service._store = SqliteStore("links", default={"links": {}}, db=db)
+    password_reset_service._store = SqliteStore("links", default={"links": {}}, db=db)
     mail_service._store = SqliteStore("mail_config", default={"smtp": {}}, db=db)
     race_data_manager._races_store = SqliteStore("races", default={"races": []}, db=db)
     race_data_manager._canceled_store = SqliteStore("canceled", default={"canceled_race_ids": []}, db=db)

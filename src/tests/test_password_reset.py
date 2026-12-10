@@ -16,7 +16,7 @@ from app.services import invite_service, password_reset_service, user_service
 def fresh_reset_store():
     tmp = tempfile.mkdtemp()
     password_reset_service._store = SqliteStore(
-        "password_resets", default={"resets": {}}, db=Database(os.path.join(tmp, "test.db"))
+        "links", default={"links": {}}, db=Database(os.path.join(tmp, "test.db"))
     )
     yield password_reset_service
 
@@ -42,11 +42,12 @@ class TestPasswordResetService:
         user_service.delete("reset_user2")
 
     def test_expired_token_rejected(self, fresh_reset_store, monkeypatch):
+        from app.services.link_service import PURPOSE_CONFIG
         import sys as _sys
         mod = _sys.modules["app.services.password_reset_service"]
         user_service.create("reset_user3", "pw")
         token = fresh_reset_store.create("reset_user3")
-        monkeypatch.setattr(mod, "RESET_MAX_AGE", -1)
+        monkeypatch.setitem(PURPOSE_CONFIG, "password-reset", {"salt": mod.RESET_SALT, "max_age": -1})
         assert fresh_reset_store.validate(token) is None
         user_service.delete("reset_user3")
 
@@ -65,7 +66,7 @@ class TestPasswordResetRoutes:
         r = client.post("/admin/users/noemail_user/send-reset-link")
         assert r.status_code == 302
         assert "reset_link=" in r.headers["Location"]  # link shown in the top card
-        assert len(fresh_reset_store._store.load()["resets"]) == 1  # token created
+        assert len(fresh_reset_store._store.load()["links"]) == 1  # token created
         page = client.get(r.headers["Location"].replace("http://localhost", "")).get_data(as_text=True)
         assert "New password reset link" in page and "/reset-password/" in page
         # without a param the top card is hidden
@@ -86,7 +87,7 @@ class TestPasswordResetRoutes:
         r = client.post("/admin/users/reset_me/send-reset-link")
         assert r.status_code == 302
         assert sent == ["me@example.com"]
-        assert len(fresh_reset_store._store.load()["resets"]) == 1
+        assert len(fresh_reset_store._store.load()["links"]) == 1
         user_service.delete("admin_w")
         user_service.delete("reset_me")
 
