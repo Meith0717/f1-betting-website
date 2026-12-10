@@ -8,7 +8,8 @@
     <h1 class="mobile-page-title">{{ icons.icon('driver') }} Welcome, {{ username }}!</h1>
   </div>
 
-  <!-- Rank Card (live in season, from the last archive when closed) -->
+  {% if next_race %}
+  <!-- Rank Card (only while a race is upcoming; from the last archive when closed) -->
   <div class="card rank-card">
     <div class="card-content rank-card-content">
       <div class="rank-info">
@@ -28,7 +29,6 @@
     </div>
   </div>
 
-  {% if next_race %}
   <!-- Next Race Card -->
   <div class="card">
     <div class="card-header">
