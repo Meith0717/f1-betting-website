@@ -10,6 +10,7 @@ import json
 from datetime import timedelta
 from typing import Dict, List, Optional
 
+from ..core.db import store_lock
 from ..core.logger import get_logger
 from ..core.scoring import ScoringEngine
 from ..timezone_utils import timezone_utils
@@ -99,52 +100,53 @@ class ResolutionService:
             actual["overall_fastest_lap"] = {"driverId": fastest_lap_driver}
 
         key = self._bet_service.bet_key(race_id, session)
-        data = self._bet_service.load_all()
-        entry = data["race_bets"].get(key, {})
-        user_bets = entry.get("user_bets", {})
+        with store_lock():
+            data = self._bet_service.load_all()
+            entry = data["race_bets"].get(key, {})
+            user_bets = entry.get("user_bets", {})
 
-        summary = {}
-        for username, bet in user_bets.items():
-            result = self._scoring.calculate(bet, actual)
-            bd = result["breakdown"]
-            # Enrich the stored bet in place: points live next to each pick
-            # (drivers/fastest_lap become {driver, points} objects) instead of
-            # a separate points_breakdown dict. Idempotent on re-resolve.
-            bet["drivers"] = [
-                {
-                    "driver": ScoringEngine._driver_id(d),
-                    "team": (d.get("team") if isinstance(d, dict) else None) or teams.get(ScoringEngine._driver_id(d)),
-                    "points": bd.get(f"position_{i + 1}", 0),
+            summary = {}
+            for username, bet in user_bets.items():
+                result = self._scoring.calculate(bet, actual)
+                bd = result["breakdown"]
+                # Enrich the stored bet in place: points live next to each pick
+                # (drivers/fastest_lap become {driver, points} objects) instead of
+                # a separate points_breakdown dict. Idempotent on re-resolve.
+                bet["drivers"] = [
+                    {
+                        "driver": ScoringEngine._driver_id(d),
+                        "team": (d.get("team") if isinstance(d, dict) else None) or teams.get(ScoringEngine._driver_id(d)),
+                        "points": bd.get(f"position_{i + 1}", 0),
+                    }
+                    for i, d in enumerate(bet.get("drivers", []))
+                ]
+                fl = bet.get("fastest_lap")
+                bet["fastest_lap"] = (
+                    {"driver": ScoringEngine._driver_id(fl), "points": bd.get("fastest_lap", 0)}
+                    if fl else None
+                )
+                bet["perfect_podium"] = bd.get("perfect_podium", 0)
+                bet["points_awarded"] = result["total_points"]
+                bet.pop("points_breakdown", None)
+                entry["user_bets"][username] = bet
+                summary[username] = result
+
+            # Mark the session pool as resolved and store the official results
+            # (top 3 + fastest lap only) beside the user_bets — no separate cache
+            if key in data["race_bets"]:
+                data["race_bets"][key]["status"] = "resolved"
+                data["race_bets"][key]["resolved_at"] = timezone_utils.now_iso()
+                data["race_bets"][key]["results"] = {
+                    "top3": [
+                        {"driver": d, "team": t}
+                        for d, t in zip(top3_drivers, top3_teams)
+                    ],
+                    "fastest_lap": (
+                        {"driver": fastest_lap_driver} if fastest_lap_driver else None
+                    ),
                 }
-                for i, d in enumerate(bet.get("drivers", []))
-            ]
-            fl = bet.get("fastest_lap")
-            bet["fastest_lap"] = (
-                {"driver": ScoringEngine._driver_id(fl), "points": bd.get("fastest_lap", 0)}
-                if fl else None
-            )
-            bet["perfect_podium"] = bd.get("perfect_podium", 0)
-            bet["points_awarded"] = result["total_points"]
-            bet.pop("points_breakdown", None)
-            entry["user_bets"][username] = bet
-            summary[username] = result
 
-        # Mark the session pool as resolved and store the official results
-        # (top 3 + fastest lap only) beside the user_bets — no separate cache
-        if key in data["race_bets"]:
-            data["race_bets"][key]["status"] = "resolved"
-            data["race_bets"][key]["resolved_at"] = timezone_utils.now_iso()
-            data["race_bets"][key]["results"] = {
-                "top3": [
-                    {"driver": d, "team": t}
-                    for d, t in zip(top3_drivers, top3_teams)
-                ],
-                "fastest_lap": (
-                    {"driver": fastest_lap_driver} if fastest_lap_driver else None
-                ),
-            }
-
-        self._bet_service.save_all(data)
+            self._bet_service.save_all(data)
         # Scores are not stored on users — the leaderboard derives them from
         # the points_awarded values just written into the bets.
 
@@ -195,12 +197,15 @@ class ResolutionService:
             logger.error("Cannot fetch results for %s: missing race/round", race_id)
             return None
 
-        year = race_id.split("_")[-1]
+        year = race_id.rsplit("_", 1)[-1]
         url = f"https://api.jolpi.ca/ergast/f1/{year}/{race['round']}/results.json"
         logger.info("Fetching race results from %s", url)
 
         try:
-            resp = requests.get(url, timeout=10)
+            resp = requests.get(
+                url, timeout=10,
+                headers={"User-Agent": "F1BettingApp/1.0 (https://github.com/Meith0717/f1-betting-website)"},
+            )
             if resp.status_code != 200:
                 logger.error("API returned %s for %s", resp.status_code, race_id)
                 return None

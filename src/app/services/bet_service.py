@@ -9,6 +9,7 @@ from datetime import timedelta
 from typing import Dict, List, Optional
 
 from ..core import SqliteStore
+from ..core.db import store_lock
 from ..core.logger import get_logger
 from ..timezone_utils import timezone_utils
 
@@ -41,13 +42,14 @@ class BetService:
         """Delete all bets at season rollover — each season starts at 0 points.
         (The app.db file itself is the backup; copy ./data before a rollover if
         you ever want last season's data back.) Returns False when already empty."""
-        data = self.load_all()
-        if not data.get("race_bets"):
-            return False
-        self.save_all({
-            "race_bets": {},
-            "metadata": {"created_at": timezone_utils.now_iso(), "version": "1.0"},
-        })
+        with store_lock():
+            data = self.load_all()
+            if not data.get("race_bets"):
+                return False
+            self.save_all({
+                "race_bets": {},
+                "metadata": {"created_at": timezone_utils.now_iso(), "version": "1.0"},
+            })
         logger.info("Bets store reset for the new season")
         return True
 
@@ -113,21 +115,22 @@ class BetService:
             )
             return False
 
-        data = self.load_all()
-        entry = self._pool(data, self.bet_key(race_id, session))
-        # Uniform shape from the start: every pick carries its team (snapshot at
-        # bet time, so a mid-season team change can't corrupt the scoring later)
-        # and points (0 until the pool is resolved — the pool's status tells
-        # whether they are real).
-        teams = self._race_manager.get_driver_teams() if self._race_manager else {}
-        entry["user_bets"][username] = {
-            "drivers": [{"driver": d, "team": teams.get(d), "points": 0} for d in drivers],
-            "fastest_lap": {"driver": fastest_lap, "points": 0},
-            "perfect_podium": 0,
-            "points_awarded": 0,
-            "created_at": timezone_utils.now_iso(),
-        }
-        self.save_all(data)
+        with store_lock():
+            data = self.load_all()
+            entry = self._pool(data, self.bet_key(race_id, session))
+            # Uniform shape from the start: every pick carries its team (snapshot at
+            # bet time, so a mid-season team change can't corrupt the scoring later)
+            # and points (0 until the pool is resolved — the pool's status tells
+            # whether they are real).
+            teams = self._race_manager.get_driver_teams() if self._race_manager else {}
+            entry["user_bets"][username] = {
+                "drivers": [{"driver": d, "team": teams.get(d), "points": 0} for d in drivers],
+                "fastest_lap": {"driver": fastest_lap, "points": 0},
+                "perfect_podium": 0,
+                "points_awarded": 0,
+                "created_at": timezone_utils.now_iso(),
+            }
+            self.save_all(data)
         logger.info(
             "Bet placed: %s on %s/%s - %s (FL: %s)",
             username, race_id, session, drivers, fastest_lap,
@@ -142,61 +145,65 @@ class BetService:
 
     def remove_user_bets(self, username: str) -> int:
         """Remove all of a user's bets across every pool. Returns count removed."""
-        data = self.load_all()
-        removed = 0
-        for key in list(data["race_bets"].keys()):
-            entry = data["race_bets"][key]
-            if username in entry.get("user_bets", {}):
-                del entry["user_bets"][username]
-                removed += 1
-                self._drop_empty(data, key)
+        with store_lock():
+            data = self.load_all()
+            removed = 0
+            for key in list(data["race_bets"].keys()):
+                entry = data["race_bets"][key]
+                if username in entry.get("user_bets", {}):
+                    del entry["user_bets"][username]
+                    removed += 1
+                    self._drop_empty(data, key)
+            if removed:
+                self.save_all(data)
         if removed:
-            self.save_all(data)
             logger.info("Removed %d bets for deleted user %s", removed, username)
         return removed
 
     def remove_bet(self, username: str, race_id: str, session: str = DEFAULT_SESSION) -> bool:
         """Remove a user's bet from a session pool. Cleans up empty pools."""
-        data = self.load_all()
-        key = self.bet_key(race_id, session)
-        entry = data["race_bets"].get(key)
-        if not entry or username not in entry.get("user_bets", {}):
-            return False
+        with store_lock():
+            data = self.load_all()
+            key = self.bet_key(race_id, session)
+            entry = data["race_bets"].get(key)
+            if not entry or username not in entry.get("user_bets", {}):
+                return False
 
-        del entry["user_bets"][username]
-        self._drop_empty(data, key)
+            del entry["user_bets"][username]
+            self._drop_empty(data, key)
 
-        self.save_all(data)
+            self.save_all(data)
         return True
 
     def clear_awarded_points(self) -> int:
         """Zero all awarded points on bets (admin 'reset points').
         Scores are derived from bets, so this resets the leaderboard.
         Returns the number of bets that had points."""
-        data = self.load_all()
-        cleared = 0
-        for entry in data.get("race_bets", {}).values():
-            for bet in entry.get("user_bets", {}).values():
-                had_points = bool(bet.get("points_awarded"))
-                bet["drivers"] = [
-                    {
-                        "driver": d.get("driver") if isinstance(d, dict) else d,
-                        "team": d.get("team") if isinstance(d, dict) else None,
-                        "points": 0,
-                    }
-                    for d in bet.get("drivers", [])
-                ]
-                fl = bet.get("fastest_lap")
-                bet["fastest_lap"] = (
-                    {"driver": fl.get("driver", fl) if isinstance(fl, dict) else fl, "points": 0}
-                    if fl else None
-                )
-                bet["perfect_podium"] = 0
-                bet["points_awarded"] = 0
-                bet.pop("points_breakdown", None)  # legacy shape
-                if had_points:
-                    cleared += 1
-        self.save_all(data)
+        with store_lock():
+            data = self.load_all()
+            cleared = 0
+            for entry in data.get("race_bets", {}).values():
+                for bet in entry.get("user_bets", {}).values():
+                    had_points = bool(bet.get("points_awarded"))
+                    bet["drivers"] = [
+                        {
+                            "driver": d.get("driver") if isinstance(d, dict) else d,
+                            "team": d.get("team") if isinstance(d, dict) else None,
+                            "points": 0,
+                        }
+                        for d in bet.get("drivers", [])
+                    ]
+                    fl = bet.get("fastest_lap")
+                    bet["fastest_lap"] = (
+                        {"driver": fl.get("driver", fl) if isinstance(fl, dict) else fl, "points": 0}
+                        if fl else None
+                    )
+                    bet["perfect_podium"] = 0
+                    bet["points_awarded"] = 0
+                    bet.pop("points_breakdown", None)  # legacy shape
+                    if had_points:
+                        cleared += 1
+            self.save_all(data)
         if cleared:
             logger.info("Zeroed points on %d bets (points reset)", cleared)
         return cleared
@@ -211,14 +218,20 @@ class BetService:
         data dict — the caller then saves once via save_all().
         """
         if data is None:
-            data = self.load_all()
-
-        entry = self._pool(data, self.bet_key(race_id, session))
-        if entry.get("status") == "active":
-            entry["status"] = "closed"
-
-        if save:
-            self.save_all(data)
+            with store_lock():
+                data = self.load_all()
+                entry = self._pool(data, self.bet_key(race_id, session))
+                if entry.get("status") == "active":
+                    entry["status"] = "closed"
+                if save:
+                    self.save_all(data)
+        else:
+            entry = self._pool(data, self.bet_key(race_id, session))
+            if entry.get("status") == "active":
+                entry["status"] = "closed"
+            if save:
+                with store_lock():
+                    self.save_all(data)
         logger.info("Pool %s marked as closed", self.bet_key(race_id, session))
         return True
 
@@ -230,24 +243,26 @@ class BetService:
             # Off-season: don't create empty closed pools for past races
             return 0
 
-        data = self.load_all()
-        now = timezone_utils.utc_now()
-        closed = 0
+        with store_lock():
+            data = self.load_all()
+            now = timezone_utils.utc_now()
+            closed = 0
 
-        for race in self._race_manager.get_all_races():
-            race_id = race.get("id")
-            if not race_id:
-                continue
-            entry = data["race_bets"].get(self.bet_key(race_id)) or {}
-            if entry.get("status") in ("closed", "resolved"):
-                continue
-            race_dt = self._race_manager.get_race_datetime(race)
-            if race_dt and race_dt <= now:
-                self.close_race(race_id, data, save=False)
-                closed += 1
+            for race in self._race_manager.get_all_races():
+                race_id = race.get("id")
+                if not race_id:
+                    continue
+                entry = data["race_bets"].get(self.bet_key(race_id)) or {}
+                if entry.get("status") in ("closed", "resolved"):
+                    continue
+                race_dt = self._race_manager.get_race_datetime(race)
+                if race_dt and race_dt <= now:
+                    self.close_race(race_id, data, save=False)
+                    closed += 1
 
+            if closed:
+                self.save_all(data)
         if closed:
-            self.save_all(data)
             logger.info("Auto-closed bets for %d started races", closed)
         return closed
 

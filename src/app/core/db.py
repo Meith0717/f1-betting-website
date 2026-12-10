@@ -15,6 +15,7 @@ importing the app (e.g. in tests) never touches the real database.
 import json
 import os
 import sqlite3
+import threading
 from contextlib import closing
 from typing import Dict, List, Optional
 
@@ -22,6 +23,18 @@ from . import config
 from .logger import get_logger
 
 logger = get_logger(__name__)
+
+# Process-wide lock serializing load-modify-save cycles across all services.
+# All stores live in the same SQLite file, so one lock covers every service
+# (including PushManager and UserService which share the "users" store).
+# RLock so a service can nest acquisitions (e.g. recalculate_all calling
+# resolve_with_results).
+_store_lock = threading.RLock()
+
+
+def store_lock() -> threading.RLock:
+    """Return the shared store lock — wrap load-modify-save cycles with it."""
+    return _store_lock
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS stores (

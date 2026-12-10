@@ -12,6 +12,7 @@ from typing import Dict, List, Optional
 import pytz
 
 from .core import Database, SqliteStore
+from .core.db import store_lock
 from .core.logger import get_logger
 from .timezone_utils import timezone_utils
 
@@ -73,9 +74,10 @@ class RaceDataManager:
         return None
 
     def add_race(self, race_data: Dict) -> None:
-        data = self.load_races()
-        data.setdefault("races", []).append(race_data)
-        self.save_races(data)
+        with store_lock():
+            data = self.load_races()
+            data.setdefault("races", []).append(race_data)
+            self.save_races(data)
 
     # -- Race queries -------------------------------------------------------
 
@@ -143,9 +145,10 @@ class RaceDataManager:
     def clear_schedule(self) -> None:
         """Delete the whole calendar (races, drivers, canceled) — used at
         season rollover. The weekly refresh re-pulls the new season's data."""
-        self.save_races({"races": []})
-        self.save_drivers({"drivers": []})
-        self.set_canceled_race_ids([])
+        with store_lock():
+            self.save_races({"races": []})
+            self.save_drivers({"drivers": []})
+            self.set_canceled_race_ids([])
         logger.info("Race schedule and drivers cleared for the new season")
 
     def get_canceled_race_ids(self) -> List[str]:
@@ -158,19 +161,21 @@ class RaceDataManager:
     def cancel_race(self, race_id: str) -> bool:
         if not race_id:
             return False
-        ids = self.get_canceled_race_ids()
-        if race_id not in ids:
-            ids.append(race_id)
-            return self.set_canceled_race_ids(ids)
+        with store_lock():
+            ids = self.get_canceled_race_ids()
+            if race_id not in ids:
+                ids.append(race_id)
+                return self.set_canceled_race_ids(ids)
         return True
 
     def uncancel_race(self, race_id: str) -> bool:
         if not race_id:
             return False
-        ids = self.get_canceled_race_ids()
-        if race_id in ids:
-            ids.remove(race_id)
-            return self.set_canceled_race_ids(ids)
+        with store_lock():
+            ids = self.get_canceled_race_ids()
+            if race_id in ids:
+                ids.remove(race_id)
+                return self.set_canceled_race_ids(ids)
         return True
 
     # -- Drivers ------------------------------------------------------------
@@ -204,6 +209,8 @@ class RaceDataManager:
     # -- F1 API (Jolpica / Ergast-compatible, api.jolpi.ca) -------------------
 
     API_BASE = "https://api.jolpi.ca/ergast/f1"
+    # Custom User-Agent required by the Jolpica API ToS
+    API_HEADERS = {"User-Agent": "F1BettingApp/1.0 (https://github.com/Meith0717/f1-betting-website)"}
 
     # Ergast session key -> our session type label (main race uses top-level date/time)
     _SESSION_MAP = [
@@ -218,7 +225,7 @@ class RaceDataManager:
     def fetch_f1_api_data(self) -> Optional[Dict]:
         try:
             import requests
-            resp = requests.get(f"{self.API_BASE}/current.json", timeout=10)
+            resp = requests.get(f"{self.API_BASE}/current.json", timeout=10, headers=self.API_HEADERS)
             resp.raise_for_status()
             return resp.json()
         except Exception as e:
@@ -284,7 +291,8 @@ class RaceDataManager:
         api_data = self.fetch_f1_api_data()
         if not api_data:
             return False
-        self.save_races(self.transform_api_data(api_data))
+        with store_lock():
+            self.save_races(self.transform_api_data(api_data))
         return True
 
     # -- F1 API: drivers ----------------------------------------------------
@@ -293,9 +301,9 @@ class RaceDataManager:
         """Fetch drivers + driver standings (for team mapping) and merge them."""
         try:
             import requests
-            drivers_resp = requests.get(f"{self.API_BASE}/current/drivers.json", timeout=10)
+            drivers_resp = requests.get(f"{self.API_BASE}/current/drivers.json", timeout=10, headers=self.API_HEADERS)
             drivers_resp.raise_for_status()
-            standings_resp = requests.get(f"{self.API_BASE}/current/driverStandings.json", timeout=10)
+            standings_resp = requests.get(f"{self.API_BASE}/current/driverStandings.json", timeout=10, headers=self.API_HEADERS)
             standings_resp.raise_for_status()
 
             drivers = drivers_resp.json().get("MRData", {}).get("DriverTable", {}).get("Drivers", [])
@@ -347,7 +355,8 @@ class RaceDataManager:
         api_data = self.fetch_drivers_api_data()
         if not api_data:
             return False
-        return self.save_drivers(api_data)
+        with store_lock():
+            return self.save_drivers(api_data)
 
 
 race_data_manager = RaceDataManager()

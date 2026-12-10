@@ -12,6 +12,7 @@ from typing import Dict, Optional
 import pytz
 
 from ..core import SqliteStore, get_logger
+from ..core.db import store_lock
 
 logger = get_logger(__name__)
 
@@ -86,34 +87,37 @@ class UserService:
         is_admin: bool = False,
     ) -> dict:
         """Create a new user and return the user dict."""
-        users = self.load_all()
-        user = {
-            "password": self.hash_password(password),
-            "email": None,
-            "last_login": None,
-            "is_admin": is_admin,
-            "anonymous": False,
-        }
-        users[username] = user
-        self.save_all(users)
+        with store_lock():
+            users = self.load_all()
+            user = {
+                "password": self.hash_password(password),
+                "email": None,
+                "last_login": None,
+                "is_admin": is_admin,
+                "anonymous": False,
+            }
+            users[username] = user
+            self.save_all(users)
         return user
 
     def update(self, username: str, **fields) -> bool:
         """Update fields on an existing user. Returns False if user not found."""
-        users = self.load_all()
-        if username not in users:
-            return False
-        users[username].update(fields)
-        self.save_all(users)
+        with store_lock():
+            users = self.load_all()
+            if username not in users:
+                return False
+            users[username].update(fields)
+            self.save_all(users)
         return True
 
     def delete(self, username: str) -> bool:
         """Delete a user. Returns False if not found."""
-        users = self.load_all()
-        if username not in users:
-            return False
-        del users[username]
-        self.save_all(users)
+        with store_lock():
+            users = self.load_all()
+            if username not in users:
+                return False
+            del users[username]
+            self.save_all(users)
         return True
 
     def record_login(self, username: str) -> None:
@@ -169,11 +173,12 @@ class UserService:
 
     def ensure_first_admin(self) -> Dict[str, dict]:
         """Promote the first user to admin if no admins exist."""
-        users = self.load_all()
-        if users and not any(u.get("is_admin", False) for u in users.values()):
-            first = next(iter(users))
-            users[first]["is_admin"] = True
-            self.save_all(users)
+        with store_lock():
+            users = self.load_all()
+            if users and not any(u.get("is_admin", False) for u in users.values()):
+                first = next(iter(users))
+                users[first]["is_admin"] = True
+                self.save_all(users)
         return users
 
     def get_leaderboard(self) -> list:

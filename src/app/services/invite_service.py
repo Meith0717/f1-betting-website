@@ -12,6 +12,7 @@ from typing import Dict, Optional
 from itsdangerous import URLSafeTimedSerializer
 
 from ..core import SqliteStore, config
+from ..core.db import store_lock
 from ..core.logger import get_logger
 from ..timezone_utils import timezone_utils
 
@@ -41,14 +42,15 @@ class InviteService:
             "created_at": timezone_utils.now_iso(),
         }
         token = self._serializer().dumps(payload, salt=INVITE_SALT)
-        data = self._store.load()
-        data["invites"][self._hash(token)] = {
-            "email": email or "",
-            "created_at": payload["created_at"],
-            "used": False,
-        }
-        self._prune(data["invites"])
-        self._store.save(data)
+        with store_lock():
+            data = self._store.load()
+            data["invites"][self._hash(token)] = {
+                "email": email or "",
+                "created_at": payload["created_at"],
+                "used": False,
+            }
+            self._prune(data["invites"])
+            self._store.save(data)
         logger.info("Invite created (email=%s)", email or "-")
         return token
 
@@ -84,12 +86,13 @@ class InviteService:
 
     def consume(self, token: str) -> None:
         """Mark a token as used (call after successful registration)."""
-        data = self._store.load()
-        entry = data["invites"].get(self._hash(token))
-        if entry is not None:
-            entry["used"] = True
-            entry["used_at"] = timezone_utils.now_iso()
-            self._store.save(data)
+        with store_lock():
+            data = self._store.load()
+            entry = data["invites"].get(self._hash(token))
+            if entry is not None:
+                entry["used"] = True
+                entry["used_at"] = timezone_utils.now_iso()
+                self._store.save(data)
 
 
 invite_service = InviteService()

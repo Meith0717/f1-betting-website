@@ -20,6 +20,7 @@ import json
 from typing import Dict, List
 
 from .core import SqliteStore, config
+from .core.db import store_lock
 from .core.logger import get_logger
 from .timezone_utils import timezone_utils
 
@@ -55,26 +56,27 @@ class PushManager:
     def add_subscription(self, username: str, endpoint: str, p256dh: str, auth: str) -> bool:
         """Add or update a push subscription on the user's document."""
         try:
-            data = self._load()
-            user = data["users"].setdefault(username, {})
-            subs = user.setdefault("push_subscriptions", [])
+            with store_lock():
+                data = self._load()
+                user = data["users"].setdefault(username, {})
+                subs = user.setdefault("push_subscriptions", [])
 
-            existing = next((s for s in subs if s.get("endpoint") == endpoint), None)
-            if existing:
-                existing["p256dh"] = p256dh
-                existing["auth"] = auth
-                existing["updated_at"] = timezone_utils.now_iso()
-            else:
-                subs.append({
-                    "endpoint": endpoint,
-                    "p256dh": p256dh,
-                    "auth": auth,
-                    "created_at": timezone_utils.now_iso(),
-                    "updated_at": timezone_utils.now_iso(),
-                })
-                logger.info("Added push subscription for %s", username)
+                existing = next((s for s in subs if s.get("endpoint") == endpoint), None)
+                if existing:
+                    existing["p256dh"] = p256dh
+                    existing["auth"] = auth
+                    existing["updated_at"] = timezone_utils.now_iso()
+                else:
+                    subs.append({
+                        "endpoint": endpoint,
+                        "p256dh": p256dh,
+                        "auth": auth,
+                        "created_at": timezone_utils.now_iso(),
+                        "updated_at": timezone_utils.now_iso(),
+                    })
+                    logger.info("Added push subscription for %s", username)
 
-            self._save(data)
+                self._save(data)
             return True
         except Exception as e:
             logger.error("Error adding subscription for %s: %s", username, e)
@@ -83,18 +85,19 @@ class PushManager:
     def remove_subscription(self, username: str, endpoint: str) -> bool:
         """Remove a specific subscription by endpoint."""
         try:
-            data = self._load()
-            user = data["users"].get(username)
-            if not user or not user.get("push_subscriptions"):
-                return False
+            with store_lock():
+                data = self._load()
+                user = data["users"].get(username)
+                if not user or not user.get("push_subscriptions"):
+                    return False
 
-            user["push_subscriptions"] = [
-                s for s in user["push_subscriptions"] if s.get("endpoint") != endpoint
-            ]
-            if not user["push_subscriptions"]:
-                del user["push_subscriptions"]
+                user["push_subscriptions"] = [
+                    s for s in user["push_subscriptions"] if s.get("endpoint") != endpoint
+                ]
+                if not user["push_subscriptions"]:
+                    del user["push_subscriptions"]
 
-            self._save(data)
+                self._save(data)
             logger.info("Removed push subscription for %s", username)
             return True
         except Exception as e:
@@ -104,13 +107,14 @@ class PushManager:
     def remove_all_subscriptions(self, username: str) -> int:
         """Remove all subscriptions of a user. Returns count removed."""
         try:
-            data = self._load()
-            user = data["users"].get(username)
-            if not user or not user.get("push_subscriptions"):
-                return 0
-            count = len(user["push_subscriptions"])
-            del user["push_subscriptions"]
-            self._save(data)
+            with store_lock():
+                data = self._load()
+                user = data["users"].get(username)
+                if not user or not user.get("push_subscriptions"):
+                    return 0
+                count = len(user["push_subscriptions"])
+                del user["push_subscriptions"]
+                self._save(data)
             logger.info("Removed %d push subscriptions for %s", count, username)
             return count
         except Exception as e:

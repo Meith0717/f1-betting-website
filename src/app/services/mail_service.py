@@ -12,6 +12,7 @@ from email.message import EmailMessage
 from typing import Dict, Optional
 
 from ..core import SqliteStore, config
+from ..core.db import store_lock
 from ..core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -47,17 +48,18 @@ class MailService:
     def save(self, host: str, port: int, username: str, password: Optional[str],
              from_address: str, use_tls: bool) -> bool:
         """Save settings; an empty password keeps the stored one."""
-        current = self._store.load().get("smtp", {})
-        if not password:
-            password = current.get("password", "")
-        self._store.save({"smtp": {
-            "host": host.strip(),
-            "port": int(port),
-            "username": username.strip(),
-            "password": password,
-            "from_address": from_address.strip(),
-            "use_tls": bool(use_tls),
-        }})
+        with store_lock():
+            current = self._store.load().get("smtp", {})
+            if not password:
+                password = current.get("password", "")
+            self._store.save({"smtp": {
+                "host": host.strip(),
+                "port": int(port),
+                "username": username.strip(),
+                "password": password,
+                "from_address": from_address.strip(),
+                "use_tls": bool(use_tls),
+            }})
         return True
 
     def is_configured(self) -> bool:
