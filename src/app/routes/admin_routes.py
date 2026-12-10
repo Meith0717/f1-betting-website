@@ -309,10 +309,9 @@ def reset_season():
     """Manually delete all bets and start a fresh season at 0 points
     (normally done automatically by the weekly refresh when a new season
     is detected)."""
-    if bet_service.reset_for_new_season():
-        flash("All bets deleted — new season starts at 0 points", "success")
-    else:
-        flash("No bets to delete", "info")
+    cleared = bet_service.reset_for_new_season()
+    race_data_manager.clear_schedule()  # calendar/drivers are re-pulled by the weekly refresh
+    flash("Bets deleted and calendar cleared — new season starts at 0 points" if cleared else "No bets to delete", "success" if cleared else "info")
     return redirect(url_for("admin.admin_races"))
 
 

@@ -294,6 +294,8 @@ class EventManager:
             if was_season_over and not race_data_manager.is_season_over():
                 logger.info("New season detected — upcoming races found, maintenance job resumes scheduling")
                 from .services import bet_service
+                # Bets are deleted; races/drivers are NOT cleared here — the
+                # refresh above already replaced them with the new season's.
                 if bet_service.reset_for_new_season():
                     logger.info("Bets from the finished season deleted; new season starts at 0 points")
         if race_data_manager.update_drivers_from_api():

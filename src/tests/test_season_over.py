@@ -129,3 +129,17 @@ def test_no_empty_pools_created_at_season_end(app):
         assert bet_service.check_and_close_expired() == 0
         assert bet_service.load_all()["race_bets"] == {}
         race_data_manager.save_races({"races": []})
+
+
+def test_clear_schedule_wipes_calendar(app):
+    """Manual season reset also deletes races, drivers and canceled ids."""
+    with app.app_context():
+        race_data_manager.save_races({"races": [_race("abu_dhabi_2026", -5)]})
+        from app.race_data_manager import race_data_manager as rdm
+        rdm.save_drivers({"drivers": [{"driverId": "ver", "teamId": "red_bull"}]})
+        rdm.set_canceled_race_ids(["abu_dhabi_2026"])
+        rdm.clear_schedule()
+        assert rdm.get_all_races() == []
+        assert rdm.load_drivers()["drivers"] == []
+        assert rdm.get_canceled_race_ids() == []
+        assert rdm.is_season_over() is False  # empty schedule is not "season over"

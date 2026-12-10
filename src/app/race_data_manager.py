@@ -140,6 +140,14 @@ class RaceDataManager:
 
     # -- Canceled races -----------------------------------------------------
 
+    def clear_schedule(self) -> None:
+        """Delete the whole calendar (races, drivers, canceled) — used at
+        season rollover. The weekly refresh re-pulls the new season's data."""
+        self.save_races({"races": []})
+        self.save_drivers({"drivers": []})
+        self.set_canceled_race_ids([])
+        logger.info("Race schedule and drivers cleared for the new season")
+
     def get_canceled_race_ids(self) -> List[str]:
         return self._canceled_store.load().get("canceled_race_ids", [])
 
