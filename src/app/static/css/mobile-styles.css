@@ -1179,12 +1179,12 @@ hr.my-4 { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
 /*****************************
 * Admin dashboard
 *****************************/
-.user-card { padding: 7px 10px; }
-.user-card .username { font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.user-card .user-header { margin-bottom: 4px; gap: 8px; flex-wrap: nowrap; }
-.user-card .admin-badge, .user-card .regular-badge { font-size: 10px; padding: 1px 7px; }
-.user-card .race-meta-line { font-size: 11px; }
-.user-actions { margin-left: auto; gap: 6px; flex-wrap: nowrap; }
+.user-card { padding: 12px 14px; }
+.user-card .username { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-card .user-header { margin-bottom: 6px; gap: 8px; }
+.user-card .admin-badge, .user-card .regular-badge { font-size: 10px; padding: 1px 7px; flex-shrink: 0; }
+.user-card .race-meta-line { font-size: 11px; margin-bottom: 0; }
+.user-actions { gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
 .user-actions .inline-form { display: inline-flex; }
 .user-actions .btn-small {
   width: 28px;
