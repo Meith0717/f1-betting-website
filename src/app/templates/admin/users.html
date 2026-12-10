@@ -23,11 +23,13 @@
           {% else %}
           <span class="regular-badge">{{ icons.icon('user') }}</span>
           {% endif %}
+          {% if user_data.anonymous %}
+          <span class="anonymous-badge">{{ icons.icon('eye-off') }} Anonymous</span>
+          {% endif %}
         </div>
         <div class="race-meta-line">
-          <span>{{ icons.icon('email') }} {{ user_data.email or 'no email set' }}</span>
           <span>{{ icons.icon('clock') }} {{ user_data.last_login[:10]|date_fmt if user_data.last_login else 'never logged in' }}</span>
-          <span>{{ icons.icon('target') }} {{ user_data.score }} pts</span>
+          <span>{{ icons.icon('email') }} {{ user_data.email or 'no email set' }}</span>
         </div>
         <div class="action-cell user-actions">
           {% if not user_data.is_admin %}
