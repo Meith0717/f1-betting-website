@@ -69,6 +69,10 @@
             <span class="nav-icon">{{ icons.icon('money') }}</span>
             <span class="nav-text">Betting</span>
           </a>
+          <a href="{{ url_for('main.history') }}" class="nav-link {% if request.endpoint == 'main.history' %}active{% endif %}" title="History">
+            <span class="nav-icon">{{ icons.icon('clock') }}</span>
+            <span class="nav-text">History</span>
+          </a>
           <a href="{{ url_for('main.profile') }}" class="nav-link {% if request.endpoint == 'main.profile' %}active{% endif %}" title="Profile">
             <span class="nav-icon">{{ icons.icon('user') }}</span>
             <span class="nav-text">Profile</span>

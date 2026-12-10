@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% import '_icons.html' as icons %}
+{% block content %}
+
+<div class="container">
+  {% set back_url = url_for('main.index') %}
+  {% set title = 'History' %}
+  {% set icon = 'clock' %}
+  {% include '_page_header.html' %}
+
+  {% if not seasons %}
+  <div class="card">
+    <div class="card-content">
+      <p class="notif-description">
+        No archived seasons yet. When a season ends, its weekend results are archived here automatically.
+      </p>
+    </div>
+  </div>
+  {% endif %}
+
+  {% for season in seasons %}
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">{{ icons.icon('flag') }} Season {{ season.year }}</h2>
+      <div class="race-meta">
+        <span class="regular-badge">{{ season.races|length }} weekend{{ 's' if season.races|length != 1 }}</span>
+      </div>
+    </div>
+    <div class="card-content">
+      {% for race in season.races %}
+      <div class="leaderboard-item">
+        <div class="leaderboard-rank">
+          <span class="rank-number">{{ race.round if race.round else '–' }}</span>
+        </div>
+        <div class="leaderboard-user">
+          <span class="username">{{ race.name }}</span>
+          <span class="race-meta">{{ race.date }}</span>
+        </div>
+        <div class="leaderboard-score">
+          {% if race.standings %}
+          <span class="score-value">{{ race.standings|length }} player{{ 's' if race.standings|length != 1 }}</span>
+          {% else %}
+          <span class="race-meta">no points</span>
+          {% endif %}
+        </div>
+      </div>
+      {% if race.standings %}
+      <div class="mobile-leaderboard" style="margin: 0 0 12px 0;">
+        {% for name, pts in race.standings %}
+        <div class="leaderboard-item rank-{{ loop.index }}">
+          <div class="leaderboard-rank">
+            <span class="rank-number">{{ loop.index }}</span>
+            {% if loop.index <= 3 %}
+            <span class="rank-medal">{{ icons.icon('trophy') }}</span>
+            {% endif %}
+          </div>
+          <div class="leaderboard-user">
+            <span class="username">{{ name }}</span>
+          </div>
+          <div class="leaderboard-score">
+            <span class="score-value">{{ pts }}</span>
+            <span class="score-icon">{{ icons.icon('target') }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% endblock %}

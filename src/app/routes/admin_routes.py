@@ -394,7 +394,7 @@ def reset_season():
     the weekly refresh when a new season is detected)."""
     cleared = bet_service.reset_for_new_season()
     race_data_manager.clear_schedule()  # calendar/drivers are re-pulled by the weekly refresh
-    flash("Bets deleted and calendar cleared — new season starts at 0 points" if cleared else "No bets to delete", "success" if cleared else "info")
+    flash("Season archived (see History) and bets deleted, calendar cleared — new season starts at 0 points" if cleared else "No bets to delete", "success" if cleared else "info")
     return redirect(url_for("admin.admin_races"))
 
 

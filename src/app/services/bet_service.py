@@ -12,6 +12,7 @@ from ..core import SqliteStore
 from ..core.db import store_lock
 from ..core.logger import get_logger
 from ..timezone_utils import timezone_utils
+from .archive_service import archive_service
 
 logger = get_logger(__name__)
 
@@ -40,18 +41,21 @@ class BetService:
         self._user_service = None  # injected: username <-> stable user id
 
     def reset_for_new_season(self) -> bool:
-        """Delete all bets at season rollover — each season starts at 0 points.
-        (The app.db file itself is the backup; copy ./data before a rollover if
-        you ever want last season's data back.) Returns False when already empty."""
+        """Archive all bets, then delete them at season rollover — each season
+        starts at 0 points. The archive keeps per-weekend totals per user id
+        (immutable per season); the app.db file itself remains the full backup.
+        Returns False when already empty."""
         with store_lock():
             data = self.load_all()
             if not data.get("race_bets"):
                 return False
+            races = self._race_manager.get_all_races() if self._race_manager else []
+            archive_service.archive_from_bets(data, races)
             self.save_all({
                 "race_bets": {},
                 "metadata": {"created_at": timezone_utils.now_iso(), "version": "1.0"},
             })
-        logger.info("Bets store reset for the new season")
+        logger.info("Bets archived and store reset for the new season")
         return True
 
     def set_race_manager(self, race_manager) -> None:

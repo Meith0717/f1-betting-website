@@ -3,6 +3,7 @@ from ..auth_decorators import login_required
 from ..core.logger import get_logger
 from ..race_data_manager import race_data_manager
 from ..services import bet_service
+from ..services.archive_service import archive_service
 from ..services.password_reset_service import password_reset_service
 from ..services.user_service import user_service
 from ..services.view_models import build_overview_context
@@ -91,6 +92,27 @@ def index():
         flash("Error loading dashboard data", "error")
         # Never redirect to main.index here — that would loop on a persistent error
         abort(500)
+
+
+@main_bp.route("/history")
+@login_required
+def history():
+    """Archive/history page: per-season, per-weekend points of every user.
+    Archived seasons are immutable and keyed by stable user id; names are
+    resolved at render time (deleted accounts show as 'Deleted User')."""
+    seasons = []
+    for year in archive_service.get_season_years():
+        race_entries = []
+        for race_id, race in archive_service.get_season(year).get("races", {}).items():
+            standings = sorted(
+                ((user_service.name_of(uid) or "Deleted User", pts)
+                 for uid, pts in race.get("totals", {}).items()),
+                key=lambda kv: (-kv[1], kv[0]),
+            )
+            race_entries.append({"id": race_id, **race, "standings": standings})
+        race_entries.sort(key=lambda r: (r.get("date") or "", r.get("round") or 0))
+        seasons.append({"year": year, "races": race_entries})
+    return render_template("history.html", seasons=seasons)
 
 
 @main_bp.route("/leaderboard")

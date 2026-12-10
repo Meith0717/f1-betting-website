@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Season archive: per-weekend totals keyed by stable user id, immutable per season."""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from app.services import bet_service, archive_service
+from app.services.user_service import user_service
+from app.race_data_manager import race_data_manager
+
+RESOLVED = "2026-01-01T00:00:00+00:00"
+
+
+def _pool(status, user_bets):
+    entry = {"status": status, "user_bets": user_bets}
+    if status == "resolved":
+        entry["resolved_at"] = RESOLVED
+    return entry
+
+
+def _bet(pts):
+    return {"drivers": [], "fastest_lap": None, "perfect_podium": 0,
+            "points_awarded": pts, "created_at": ""}
+
+
+def _seed_bets():
+    bet_service.save_all({"race_bets": {
+        # weekend 1: two sessions — Race (resolved) + Sprint (resolved) must sum
+        "bahrain_2026:Race": _pool("resolved", {"UID_A": _bet(5), "UID_B": _bet(2)}),
+        "bahrain_2026:Sprint": _pool("resolved", {"UID_A": _bet(3)}),
+        # weekend 2: resolved
+        "japanese_2026:Race": _pool("resolved", {"UID_B": _bet(6), "GHOST": _bet(4)}),
+        # weekend 3: closed (not resolved) — contributes nothing
+        "suzuka_2026:Race": _pool("closed", {"UID_A": _bet(0)}),
+    }, "metadata": {}})
+
+
+def _seed_races():
+    race_data_manager.save_races({"races": [
+        {"id": "bahrain_2026", "name": "Bahrain Grand Prix", "round": 1,
+         "date": "2026-03-01", "time": "15:00:00Z", "sessions": []},
+        {"id": "japanese_2026", "name": "Japanese Grand Prix", "round": 4,
+         "date": "2026-04-05", "time": "05:00:00Z", "sessions": []},
+        {"id": "suzuka_2026", "name": "Suzuka Test", "round": 5,
+         "date": "2026-04-12", "time": "05:00:00Z", "sessions": []},
+    ]})
+
+
+def test_reset_archives_weekend_totals(app):
+    with app.app_context():
+        _seed_races()
+        _seed_bets()
+        assert bet_service.reset_for_new_season() is True
+
+        # live bets are gone
+        assert bet_service.load_all()["race_bets"] == {}
+        # archive has the season with per-weekend totals summed across sessions
+        season = archive_service.get_season("2026")
+        races = season["races"]
+        assert set(races) == {"bahrain_2026", "japanese_2026"}  # closed weekend not archived
+        assert races["bahrain_2026"]["totals"] == {"UID_A": 8, "UID_B": 2}  # 5+3, 2
+        assert races["japanese_2026"]["totals"] == {"UID_B": 6, "GHOST": 4}
+        # race header snapshotted (round/name/date), no results/picks
+        assert races["bahrain_2026"]["round"] == 1
+        assert races["bahrain_2026"]["name"] == "Bahrain Grand Prix"
+        assert races["bahrain_2026"]["date"] == "2026-03-01"
+        assert set(races["bahrain_2026"].keys()) == {"round", "name", "date", "totals"}
+
+        archive_service._store.save({"seasons": {}})
+        race_data_manager.save_races({"races": []})
+
+
+def test_archived_season_is_never_overwritten(app):
+    with app.app_context():
+        _seed_races()
+        _seed_bets()
+        assert bet_service.reset_for_new_season() is True
+        first = archive_service.get_season("2026")
+
+        # a second rollover with same-year bets must NOT touch the archived season
+        bet_service.save_all({"race_bets": {
+            "bahrain_2026:Race": _pool("resolved", {"UID_C": _bet(7)}),
+        }, "metadata": {}})
+        assert bet_service.reset_for_new_season() is True
+        assert archive_service.get_season("2026") == first
+        assert "UID_C" not in archive_service.get_season("2026")["races"]["bahrain_2026"]["totals"]
+
+        archive_service._store.save({"seasons": {}})
+        race_data_manager.save_races({"races": []})
+        bet_service.save_all({"race_bets": {}, "metadata": {}})
+
+
+def test_archive_falls_back_when_race_not_in_schedule(app):
+    """Automatic rollover: the schedule already shows the NEW season, so old
+    races are missing — the header falls back to the race id, year from the id."""
+    with app.app_context():
+        race_data_manager.save_races({"races": []})  # new season's calendar, old races gone
+        bet_service.save_all({"race_bets": {
+            "abu_dhabi_2026:Race": _pool("resolved", {"UID_A": _bet(8)}),
+        }, "metadata": {}})
+        assert bet_service.reset_for_new_season() is True
+        race = archive_service.get_season("2026")["races"]["abu_dhabi_2026"]
+        assert race["totals"] == {"UID_A": 8}
+        assert race["name"] == "abu_dhabi_2026" and race["round"] is None
+
+        archive_service._store.save({"seasons": {}})
+        bet_service.save_all({"race_bets": {}, "metadata": {}})
+
+
+def test_empty_bets_archive_nothing(app):
+    with app.app_context():
+        bet_service.save_all({"race_bets": {}, "metadata": {}})
+        assert bet_service.reset_for_new_season() is False
+        assert archive_service.get_season_years() == []
+
+
+def test_history_page_renders_deleted_user(app, client):
+    with app.app_context():
+        user_service.create("hist_user", "pw")
+        uid = user_service.id_of("hist_user")
+        _seed_races()
+        bet_service.save_all({"race_bets": {
+            "bahrain_2026:Race": _pool("resolved", {uid: _bet(5), "GHOST": _bet(3)}),
+        }, "metadata": {}})
+        assert bet_service.reset_for_new_season() is True
+        # account deleted after archiving -> uuid has no name
+        user_service.delete("hist_user")
+
+        client.post("/login", data={"username": "hist_user", "password": "pw"})  # deleted -> fails
+        # log in as a fresh admin-ish user instead
+        user_service.create("viewer", "pw")
+        client.post("/login", data={"username": "viewer", "password": "pw"})
+        r = client.get("/history")
+        assert r.status_code == 200
+        assert b"Season 2026" in r.data
+        assert b"Bahrain Grand Prix" in r.data
+        assert b"Deleted User" in r.data  # both uuids resolve to Deleted User
+
+        user_service.delete("viewer")
+        archive_service._store.save({"seasons": {}})
+        race_data_manager.save_races({"races": []})
+        bet_service.save_all({"race_bets": {}, "metadata": {}})
