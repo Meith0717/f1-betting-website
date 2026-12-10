@@ -14,6 +14,13 @@
         Welcome to the ultimate Formula 1 betting experience! Sign in to start betting on races.
       </p>
 
+      {% if user_count == 0 %}
+      <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-block btn-large">
+        Set up the first admin account
+      </a>
+      <p class="auth-footer-text">Fresh install — the first account becomes admin</p>
+      {% endif %}
+
       <form method="POST" action="{{ url_for('auth.login') }}" class="auth-form">
         <div class="form-group">
           <label for="username" class="form-label">Username</label>
@@ -51,9 +58,11 @@
         </button>
       </form>
 
+      {% if user_count > 0 %}
       <div class="auth-footer">
         <p class="auth-footer-text">Invitation only — ask an admin for an invite link</p>
       </div>
+      {% endif %}
     </div>
   </div>
 </div>

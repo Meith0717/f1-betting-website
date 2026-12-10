@@ -54,7 +54,7 @@ def index():
         logger.error("Error checking expired bets: %s", e)
 
     if "username" not in session:
-        return render_template("welcome.html")
+        return render_template("welcome.html", user_count=len(user_service.load_all()))
 
     # Logged-in user dashboard
     try:
