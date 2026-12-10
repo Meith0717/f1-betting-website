@@ -77,6 +77,11 @@ def index():
         archive_years = archive_service.get_season_years()
         if view_state == "closed" and archive_years:
             season_year = archive_years[0]
+            av = _archive_view(season_year)
+            overview["archive_year"] = season_year
+            overview["season_lb"] = av["season_lb"]
+            overview["chart"] = av["chart"]
+            overview["chart_delta"] = av["chart_delta"]
             totals: Dict[str, int] = {}
             for race in archive_service.get_season(season_year).get("races", {}).values():
                 for uid, pts in race.get("totals", {}).items():
@@ -109,6 +114,84 @@ def index():
         # Never redirect to main.index here — that would loop on a persistent error
         abort(500)
 
+def _archive_view(year: str) -> Dict:
+    """Shared archive view data: season_lb, weekends, chart, chart_delta."""
+    out = {"season_lb": [], "weekends": [], "chart": {"rounds": [], "series": []},
+           "chart_delta": {"rounds": [], "series": []}}
+    if not year:
+        return out
+    races = archive_service.get_season(year).get("races", {})
+    totals: Dict[str, int] = {}
+    for race in races.values():
+        for uid, pts in race.get("totals", {}).items():
+            totals[uid] = totals.get(uid, 0) + pts
+    out["season_lb"] = sorted(
+        ((user_service.name_of(u) or "Deleted User", p) for u, p in totals.items()),
+        key=lambda kv: (-kv[1], kv[0]),
+    )
+    weekends = []
+    for race_id, race in races.items():
+        standings = sorted(
+            ((user_service.name_of(uid) or "Deleted User", pts)
+             for uid, pts in race.get("totals", {}).items()),
+            key=lambda kv: (-kv[1], kv[0]),
+        )
+        weekends.append({"id": race_id, **race, "standings": standings})
+    weekends.sort(key=lambda r: (r.get("date") or "", r.get("round") or 0))
+    out["weekends"] = weekends
+
+    chart = out["chart"]
+    chart_delta = out["chart_delta"]
+    ordered = sorted(races.items(), key=lambda kv: (kv[1].get("date") or "", kv[1].get("round") or 0))
+    # an archived season can exist without weekends — guard n=0
+    rounds = [r.get("round") or i + 1 for i, (_, r) in enumerate(ordered)]
+    chart["rounds"] = chart_delta["rounds"] = rounds
+    round_totals = [dict(race.get("totals", {})) for _, race in ordered]
+    uids = sorted({uid for rt in round_totals for uid in rt})
+    cum: Dict[str, int] = {u: 0 for u in uids}
+    per_round: Dict[str, list] = {u: [] for u in uids}
+    delta: Dict[str, list] = {u: [] for u in uids}
+    for rt in round_totals:
+        for uid in uids:
+            pts = rt.get(uid, 0)
+            cum[uid] += pts
+            per_round[uid].append(cum[uid])
+            delta[uid].append(pts)
+    palette = ["#e10600", "#4da3ff", "#3ddc84", "#ffb020", "#c792ea", "#ff7ab8", "#2dd4bf", "#9aa7bd"]
+    order = sorted(cum.items(), key=lambda kv: -kv[1])
+    chart["series"] = [
+        {"name": user_service.name_of(u) or "Deleted User", "color": palette[i % len(palette)],
+         "points": per_round.get(u, [])}
+        for i, (u, _) in enumerate(order)
+    ]
+    chart_delta["series"] = [
+        {"name": user_service.name_of(u) or "Deleted User", "color": palette[i % len(palette)],
+         "points": delta.get(u, [])}
+        for i, (u, _) in enumerate(order)
+    ]
+    chart["max"] = max((v for s in chart["series"] for v in s["points"]), default=1) or 1
+    W, H, L, R, T, B = 640, 240, 34, 8, 10, 22
+    n = len(rounds)
+    ns = max(len(chart_delta["series"]), 1)
+    iw, ih = W - L - R, H - T - B
+    group_w = (iw / n - 6) if n else 0
+    bw = group_w / ns - 2
+    chart_delta["max"] = max((v for s in chart_delta["series"] for v in s["points"]), default=1) or 1
+    bars = []
+    for i, rt in enumerate(round_totals):
+        gx = L + (i / n) * iw + 3
+        segments = []
+        for j, ser in enumerate(chart_delta["series"]):
+            v = ser["points"][i] if ser["points"] and len(ser["points"]) > i else 0
+            if v > 0:
+                seg_h = (v / chart_delta["max"]) * ih
+                segments.append({"x": round(gx + j * (bw + 2), 1), "y": round(T + ih - seg_h, 1),
+                                 "h": round(seg_h, 1), "color": ser["color"], "series": j})
+        bars.append({"round": rounds[i], "cx": round(gx + group_w / 2, 1), "segments": segments})
+    chart_delta["bars"] = bars
+    chart_delta["geom"] = {"W": W, "H": H, "L": L, "R": R, "T": T, "B": B, "bw": round(bw, 1)}
+    return out
+
 
 @main_bp.route("/history")
 @login_required
@@ -120,94 +203,8 @@ def history():
     selected = request.args.get("season")
     if selected not in years:
         selected = years[0] if years else None
-
-    season_lb, weekends = [], []
-    if selected:
-        races = archive_service.get_season(selected).get("races", {})
-        totals: Dict[str, int] = {}
-        for race in races.values():
-            for uid, pts in race.get("totals", {}).items():
-                totals[uid] = totals.get(uid, 0) + pts
-        season_lb = sorted(
-            ((user_service.name_of(u) or "Deleted User", p) for u, p in totals.items()),
-            key=lambda kv: (-kv[1], kv[0]),
-        )
-        for race_id, race in races.items():
-            standings = sorted(
-                ((user_service.name_of(uid) or "Deleted User", pts)
-                 for uid, pts in race.get("totals", {}).items()),
-                key=lambda kv: (-kv[1], kv[0]),
-            )
-            weekends.append({"id": race_id, **race, "standings": standings})
-        weekends.sort(key=lambda r: (r.get("date") or "", r.get("round") or 0))
-
-    # Charts: cumulative points per user over the season's rounds, plus
-    # points gained per round (delta) as a stacked bar chart
-    chart = {"rounds": [], "series": []}
-    chart_delta = {"rounds": [], "series": []}
-    if selected:
-        races = archive_service.get_season(selected).get("races", {})
-        ordered = sorted(races.items(), key=lambda kv: (kv[1].get("date") or "", kv[1].get("round") or 0))
-        # an archived season can exist without weekends (e.g. nothing resolved) — guard n=0
-        rounds = [r.get("round") or i + 1 for i, (_, r) in enumerate(ordered)]
-        chart["rounds"] = chart_delta["rounds"] = rounds
-        # per-round totals, then per-user series with one value per round for
-        # EVERY user (0 when they didn't score / carried-forward cumulative),
-        # so X positions align across all series
-        round_totals = [dict(race.get("totals", {})) for _, race in ordered]
-        uids = sorted({uid for rt in round_totals for uid in rt})
-        cum: Dict[str, int] = {u: 0 for u in uids}
-        per_round: Dict[str, list] = {u: [] for u in uids}
-        delta: Dict[str, list] = {u: [] for u in uids}
-        for rt in round_totals:
-            for uid in uids:
-                pts = rt.get(uid, 0)
-                cum[uid] += pts
-                per_round[uid].append(cum[uid])
-                delta[uid].append(pts)
-        palette = ["#e10600", "#4da3ff", "#3ddc84", "#ffb020", "#c792ea", "#ff7ab8", "#2dd4bf", "#9aa7bd"]
-        order = sorted(cum.items(), key=lambda kv: -kv[1])
-        chart["series"] = [
-            {"name": user_service.name_of(u) or "Deleted User",
-             "color": palette[i % len(palette)],
-             "points": per_round.get(u, [])}
-            for i, (u, _) in enumerate(order)
-        ]
-        chart_delta["series"] = [
-            {"name": user_service.name_of(u) or "Deleted User",
-             "color": palette[i % len(palette)],
-             "points": delta.get(u, [])}
-            for i, (u, _) in enumerate(order)
-        ]
-        chart["max"] = max((v for s in chart["series"] for v in s["points"]), default=1) or 1
-        # Precompute grouped-bar geometry in Python (Jinja set-inside-loop does
-        # not persist across iterations): per round, one bar per user side by
-        # side, so each user's points are individually readable
-        W, H, L, R, T, B = 640, 240, 34, 8, 10, 22
-        n = len(rounds)
-        ns = max(len(chart_delta["series"]), 1)
-        iw, ih = W - L - R, H - T - B
-        group_w = (iw / n - 6) if n else 0
-        bw = group_w / ns - 2
-        chart_delta["max"] = max((v for s in chart_delta["series"] for v in s["points"]), default=1) or 1
-        bars = []
-        for i, rt in enumerate(round_totals):
-            gx = L + (i / n) * iw + 3
-            segments = []
-            for j, s in enumerate(chart_delta["series"]):
-                v = s["points"][i] if s["points"] and len(s["points"]) > i else 0
-                if v > 0:
-                    seg_h = (v / chart_delta["max"]) * ih
-                    segments.append({
-                        "x": round(gx + j * (bw + 2), 1),
-                        "y": round(T + ih - seg_h, 1),
-                        "h": round(seg_h, 1),
-                        "color": s["color"],
-                        "series": j,
-                    })
-            bars.append({"round": rounds[i], "cx": round(gx + group_w / 2, 1), "segments": segments})
-        chart_delta["bars"] = bars
-        chart_delta["geom"] = {"W": W, "H": H, "L": L, "R": R, "T": T, "B": B, "bw": round(bw, 1)}
+    av = _archive_view(selected)
+    season_lb, weekends, chart, chart_delta = av["season_lb"], av["weekends"], av["chart"], av["chart_delta"]
 
     idx = years.index(selected) if selected in years else -1
     prev_year = years[idx + 1] if 0 <= idx < len(years) - 1 else None  # older season

@@ -28,6 +28,18 @@
     </div>
   </div>
 
+  {% if view_state == 'closed' and archive_year %}
+  <!-- Closed season: final standings + charts from the archive, with a link to it -->
+  <div class="card">
+    <div class="card-content" style="text-align: center;">
+      <a href="{{ url_for('main.history') }}" class="btn btn-primary btn-block">
+        {{ icons.icon('clock') }} Open Archive — Season {{ archive_year }}
+      </a>
+    </div>
+  </div>
+  {% include '_archive_season.html' %}
+  {% endif %}
+
   <!-- Next Race Card -->
   {% if next_race %}
   <div class="card">
