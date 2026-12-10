@@ -126,6 +126,30 @@ def history():
             weekends.append({"id": race_id, **race, "standings": standings})
         weekends.sort(key=lambda r: (r.get("date") or "", r.get("round") or 0))
 
+    # Chart: cumulative points per user over the season's rounds
+    chart = {"rounds": [], "series": []}
+    if selected:
+        races = archive_service.get_season(selected).get("races", {})
+        ordered = sorted(races.items(), key=lambda kv: (kv[1].get("date") or "", kv[1].get("round") or 0))
+        chart["rounds"] = [r.get("round") or i + 1 for i, (_, r) in enumerate(ordered)]
+        cum: Dict[str, int] = {}
+        per_round: Dict[str, list] = {}
+        for _, race in ordered:
+            for uid, pts in race.get("totals", {}).items():
+                cum[uid] = cum.get(uid, 0) + pts
+            # one value per round for EVERY user — carry the total forward
+            # when they didn't score that weekend, so X positions align
+            for uid in cum:
+                per_round.setdefault(uid, []).append(cum[uid])
+        palette = ["#e10600", "#4da3ff", "#3ddc84", "#ffb020", "#c792ea", "#ff7ab8", "#2dd4bf", "#9aa7bd"]
+        chart["series"] = [
+            {"name": user_service.name_of(u) or "Deleted User",
+             "color": palette[i % len(palette)],
+             "points": per_round.get(u, [])}
+            for i, (u, _) in enumerate(sorted(cum.items(), key=lambda kv: -kv[1]))
+        ]
+        chart["max"] = max((v for s in chart["series"] for v in s["points"]), default=1) or 1
+
     idx = years.index(selected) if selected in years else -1
     prev_year = years[idx + 1] if 0 <= idx < len(years) - 1 else None  # older season
     next_year = years[idx - 1] if idx > 0 else None                     # newer season
@@ -133,7 +157,7 @@ def history():
         "history.html",
         username=session["username"],
         years=years, year=selected,
-        season_lb=season_lb, weekends=weekends,
+        season_lb=season_lb, weekends=weekends, chart=chart,
         prev_year=prev_year, next_year=next_year,
     )
 

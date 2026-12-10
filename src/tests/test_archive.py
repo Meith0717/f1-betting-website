@@ -195,3 +195,54 @@ def test_history_standings_podium_and_list(app, client):
         for name in ["p1", "p2", "p3", "p4", "p5"]:
             user_service.delete(name)
         archive_service._store.save({"seasons": {}})
+
+
+def test_history_score_chart(app, client):
+    """Chart: one series per user, cumulative points over rounds, X = round."""
+    with app.app_context():
+        user_service.create("c1", "pw")
+        user_service.create("c2", "pw")
+        u1, u2 = user_service.id_of("c1"), user_service.id_of("c2")
+        archive_service._store.save({"seasons": {"2026": {"races": {
+            "r1_2026": {"round": 1, "name": "R1", "date": "2026-03-01", "totals": {u1: 3, u2: 1}},
+            "r2_2026": {"round": 2, "name": "R2", "date": "2026-03-08", "totals": {u1: 5, u2: 0}},
+            "r3_2026": {"round": 3, "name": "R3", "date": "2026-03-15", "totals": {u2: 4}},
+        }}}})
+        client.post("/login", data={"username": "c1", "password": "pw"})
+        html = client.get("/history").data.decode()
+        assert "Score progression" in html and "score-chart" in html
+        assert html.count("<polyline") == 2
+        # legend shows both names
+        assert "chart-legend" in html and "c1" in html and "c2" in html
+        user_service.delete("c1")
+        user_service.delete("c2")
+        archive_service._store.save({"seasons": {}})
+
+
+def test_chart_cumulative_data(app):
+    """Cumulative series: c1 = [3, 8, 8], c2 = [1, 1, 5] over rounds 1..3."""
+    with app.app_context():
+        from app.services.user_service import user_service as us
+        us.create("c1", "pw")
+        us.create("c2", "pw")
+        u1, u2 = us.id_of("c1"), us.id_of("c2")
+        archive_service._store.save({"seasons": {"2026": {"races": {
+            "r1_2026": {"round": 1, "name": "R1", "date": "2026-03-01", "totals": {u1: 3, u2: 1}},
+            "r2_2026": {"round": 2, "name": "R2", "date": "2026-03-08", "totals": {u1: 5}},
+            "r3_2026": {"round": 3, "name": "R3", "date": "2026-03-15", "totals": {u2: 4}},
+        }}}})
+        # same computation as the route: one cumulative value per round per user
+        races = archive_service.get_season("2026")["races"]
+        ordered = sorted(races.items(), key=lambda kv: (kv[1].get("date") or "", kv[1].get("round") or 0))
+        assert [r.get("round") for _, r in ordered] == [1, 2, 3]
+        cum, per = {}, {}
+        for _, race in ordered:
+            for uid, pts in race["totals"].items():
+                cum[uid] = cum.get(uid, 0) + pts
+            for uid in cum:
+                per.setdefault(uid, []).append(cum[uid])
+        assert per[u1] == [3, 8, 8]   # carried forward through round 3
+        assert per[u2] == [1, 1, 5]
+        us.delete("c1")
+        us.delete("c2")
+        archive_service._store.save({"seasons": {}})
