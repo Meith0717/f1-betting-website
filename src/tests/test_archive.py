@@ -269,3 +269,27 @@ def test_history_points_per_round_chart(app, client):
         user_service.delete("d1")
         user_service.delete("d2")
         archive_service._store.save({"seasons": {}})
+
+
+def test_points_per_round_y_scale_uses_round_total(app, client):
+    """Regression: stacked bar Y axis must scale to the max round TOTAL, so a
+    big round doesn't push other users' segments out of the chart."""
+    with app.app_context():
+        user_service.create("big", "pw")
+        user_service.create("small", "pw")
+        ub, us_ = user_service.id_of("big"), user_service.id_of("small")
+        archive_service._store.save({"seasons": {"2026": {"races": {
+            "r1_2026": {"round": 1, "name": "R1", "date": "2026-03-01", "totals": {ub: 8, us_: 3}},
+            "r2_2026": {"round": 2, "name": "R2", "date": "2026-03-08", "totals": {us_: 2}},
+        }}}})
+        client.post("/login", data={"username": "big", "password": "pw"})
+        html = client.get("/history").data.decode()
+        bars = html.split("Points per round")[1].split("Points over the season")[0]
+        import re
+        rects = re.findall(r'<rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"', bars)
+        # every segment must stay inside the plot area (y >= top margin 10)
+        assert all(float(y) >= 10 - 0.01 for y, h in rects), rects
+        assert all(float(y) + float(h) <= 240 - 22 + 0.01 for y, h in rects), rects
+        user_service.delete("big")
+        user_service.delete("small")
+        archive_service._store.save({"seasons": {}})

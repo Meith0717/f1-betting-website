@@ -164,7 +164,9 @@ def history():
             for i, (u, _) in enumerate(order)
         ]
         chart["max"] = max((v for s in chart["series"] for v in s["points"]), default=1) or 1
-        chart_delta["max"] = max((v for s in chart_delta["series"] for v in s["points"]), default=1) or 1
+        # stacked bars: Y scale must fit the max ROUND TOTAL (all users summed),
+        # not the max single-user value — otherwise smaller segments overflow
+        chart_delta["max"] = max((sum(rt.values()) for rt in round_totals), default=1) or 1
 
     idx = years.index(selected) if selected in years else -1
     prev_year = years[idx + 1] if 0 <= idx < len(years) - 1 else None  # older season
