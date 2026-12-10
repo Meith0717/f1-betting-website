@@ -83,18 +83,6 @@
         </div>
         <button type="submit" class="btn btn-primary btn-block">{{ icons.icon('megaphone') }} Create Invite Link</button>
       </form>
-      {% if invite_link %}
-      <div class="form-group mt-4">
-        <label for="invite_link" class="form-label">New invite link</label>
-        <input type="text" id="invite_link" class="form-control mobile-input" value="{{ invite_link }}" readonly onclick="this.select()" />
-      </div>
-      {% endif %}
-      {% if reset_link %}
-      <div class="form-group mt-4">
-        <label for="reset_link" class="form-label">Password reset link (valid 1h, single-use) — copy and hand to the user</label>
-        <input type="text" id="reset_link" class="form-control mobile-input" value="{{ reset_link }}" readonly onclick="this.select()" />
-      </div>
-      {% endif %}
     </div>
   </div>
 
@@ -120,6 +108,10 @@
             <span>{{ icons.icon('clock') }} created {{ link.created }}</span>
             <span>{{ icons.icon('flag') }} {{ link.status }}</span>
           </div>
+          <div class="action-cell user-actions">
+            <button type="button" class="btn btn-secondary btn-small copy-link-btn" data-link="{{ link.url }}"
+                    title="Copy {{ link.kind }} link" {% if not link.url %}disabled{% endif %}>{{ icons.icon('copy') }}</button>
+          </div>
         </div>
         {% endfor %}
       </div>
@@ -129,5 +121,33 @@
     </div>
   </div>
 </div>
+
+<script>
+document.querySelectorAll('.copy-link-btn').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var link = btn.dataset.link;
+    if (!link) return;
+    var done = function () {
+      var old = btn.innerHTML;
+      btn.innerHTML = '{{ icons.icon("check") }}';
+      setTimeout(function () { btn.innerHTML = old; }, 1200);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(done, function () { fallback(); });
+    } else {
+      fallback();
+    }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = link;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+      done();
+    }
+  });
+});
+</script>
 
 {% endblock %}

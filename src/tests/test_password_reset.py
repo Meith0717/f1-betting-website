@@ -57,18 +57,20 @@ class TestPasswordResetRoutes:
         assert client.get("/forgot-password").status_code == 404
         assert client.post("/forgot-password", data={"identifier": "x"}).status_code == 404
 
-    def test_admin_send_reset_link_no_email_shows_link(self, client, fresh_reset_store):
+    def test_admin_send_reset_link_no_email_copyable_from_card(self, client, fresh_reset_store):
         user_service.create("admin_z", "pw", is_admin=True)
         user_service.create("noemail_user", "pw")  # no email on file
         with client.session_transaction() as sess:
             sess["username"] = "admin_z"
         r = client.post("/admin/users/noemail_user/send-reset-link")
         assert r.status_code == 302
-        assert "reset_link=" in r.headers["Location"]  # link offered for manual copy
+        assert "reset_link" not in r.headers["Location"]  # no link in the redirect anymore
         assert len(fresh_reset_store._store.load()["resets"]) == 1  # token created
-        # and the admin page renders the copyable link
-        r = client.get(r.headers["Location"].replace("http://localhost", ""))
-        assert b"reset_link" in r.data and b"/reset-password/" in r.data
+        # the admin page lists it in Active Links with a copyable URL
+        r = client.get("/admin/users")
+        assert b"Active Links" in r.data
+        assert b"/reset-password/" in r.data  # full link in the row's data-link
+        assert b"copy-link-btn" in r.data
         user_service.delete("admin_z")
         user_service.delete("noemail_user")
 
