@@ -168,3 +168,30 @@ def test_history_season_switcher(app, client):
 
         user_service.delete("viewer")
         archive_service._store.save({"seasons": {}})
+
+
+def test_history_standings_podium_and_list(app, client):
+    """Top 3 render as horizontal podium cards (2-1-3 order), rank 4+ as list rows."""
+    with app.app_context():
+        for i, name in enumerate(["p1", "p2", "p3", "p4", "p5"]):
+            user_service.create(name, "pw")
+        uids = {n: user_service.id_of(n) for n in ["p1", "p2", "p3", "p4", "p5"]}
+        totals = {"p1": 8, "p2": 7, "p3": 6, "p4": 5, "p5": 4}
+        archive_service._store.save({"seasons": {"2026": {"races": {
+            "bahrain_2026": {"round": 1, "name": "Bahrain Grand Prix", "date": "2026-03-01",
+                             "totals": {uids[n]: pts for n, pts in totals.items()}},
+        }}}})
+        client.post("/login", data={"username": "p5", "password": "pw"})
+        html = client.get("/history").data.decode()
+        # podium shows exactly the top 3, in 2-1-3 visual order
+        podium = html.split("season-podium")[1].split("</div>\n      </div>")[0]
+        import re
+        names = re.findall(r'podium-name">([^<]+?)\s*(?:\(You\))?</span>', podium)
+        assert [n.strip() for n in names] == ["p2", "p1", "p3"], names
+        assert html.count("podium-entry") == 3
+        # rank 4+ are list rows with correct ranks
+        assert 'rank-number">4<' in html and 'rank-number">5<' in html
+        assert "p4" in html and "p5" in html and "(You)" in html
+        for name in ["p1", "p2", "p3", "p4", "p5"]:
+            user_service.delete(name)
+        archive_service._store.save({"seasons": {}})

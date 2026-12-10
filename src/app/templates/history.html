@@ -39,14 +39,25 @@
     </div>
     <div class="card-content" style="padding-top: 0;">
       <p class="card-subtitle" style="text-align: center; margin-bottom: 12px;">{{ icons.icon('trophy') }} Final standings</p>
+      {% if season_lb %}
+      <div class="season-podium">
+        {% for idx in [1, 0, 2] %}
+        {% if season_lb|length > idx %}
+        <div class="podium-entry podium-{{ idx + 1 }}">
+          <span class="podium-pos">{{ idx + 1 }}</span>
+          <span class="podium-name">{{ season_lb[idx][0] }}{% if season_lb[idx][0] == username %} (You){% endif %}</span>
+          <span class="podium-pts">{{ season_lb[idx][1] }} pts</span>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% if season_lb|length > 3 %}
       <div class="mobile-leaderboard">
-        {% for name, pts in season_lb %}
-        <div class="leaderboard-item rank-{{ loop.index }} {% if name == username %}current-user{% endif %}">
+        {% for name, pts in season_lb[3:] %}
+        <div class="leaderboard-item rank-{{ loop.index + 3 }} {% if name == username %}current-user{% endif %}">
           <div class="leaderboard-rank">
-            <span class="rank-number">{{ loop.index }}</span>
-            {% if loop.index <= 3 %}
-            <span class="rank-medal">{{ icons.icon('trophy') }}</span>
-            {% endif %}
+            <span class="rank-number">{{ loop.index + 3 }}</span>
           </div>
           <div class="leaderboard-user">
             <span class="username">{{ name }}</span>
@@ -59,6 +70,7 @@
         </div>
         {% endfor %}
       </div>
+      {% endif %}
     </div>
   </div>
 
