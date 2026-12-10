@@ -3,12 +3,31 @@
 {% block content %}
 
 <div class="container">
-  {% set back_url = url_for('main.index') %}
-  {% set title = 'History' %}
-  {% set icon = 'clock' %}
-  {% include '_page_header.html' %}
+  <div class="page-header">
+    <a href="{{ url_for('main.index') }}" class="back-button">{{ icons.icon('back') }}</a>
+    <h1 class="page-title">{{ icons.icon('clock', 'page-title-icon') }} Archive{% if year %}: Season {{ year }}{% endif %}</h1>
+    {% if years|length > 1 %}
+    <div class="season-switch">
+      {% if prev_year %}
+      <a href="{{ url_for('main.history', season=prev_year) }}" class="season-arrow" title="Older season ({{ prev_year }})">{{ icons.icon('back') }}</a>
+      {% else %}
+      <span class="season-arrow disabled">{{ icons.icon('back') }}</span>
+      {% endif %}
+      <select class="form-control season-select" onchange="window.location.href='{{ url_for('main.history') }}?season=' + this.value;">
+        {% for y in years %}
+        <option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>
+        {% endfor %}
+      </select>
+      {% if next_year %}
+      <a href="{{ url_for('main.history', season=next_year) }}" class="season-arrow" title="Newer season ({{ next_year }})" style="transform: scaleX(-1);">{{ icons.icon('back') }}</a>
+      {% else %}
+      <span class="season-arrow disabled" style="transform: scaleX(-1);">{{ icons.icon('back') }}</span>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
 
-  {% if not seasons %}
+  {% if not years %}
   <div class="card">
     <div class="card-content">
       <p class="notif-description">
@@ -18,16 +37,44 @@
   </div>
   {% endif %}
 
-  {% for season in seasons %}
+  {% if year %}
   <div class="card">
     <div class="card-header">
-      <h2 class="card-title">{{ icons.icon('flag') }} Season {{ season.year }}</h2>
+      <h2 class="card-title">{{ icons.icon('trophy') }} Season {{ year }} — Standings</h2>
+    </div>
+    <div class="card-content">
+      <div class="mobile-leaderboard">
+        {% for name, pts in season_lb %}
+        <div class="leaderboard-item rank-{{ loop.index }} {% if name == username %}current-user{% endif %}">
+          <div class="leaderboard-rank">
+            <span class="rank-number">{{ loop.index }}</span>
+            {% if loop.index <= 3 %}
+            <span class="rank-medal">{{ icons.icon('trophy') }}</span>
+            {% endif %}
+          </div>
+          <div class="leaderboard-user">
+            <span class="username">{{ name }}</span>
+            {% if name == username %}<span class="you-badge">(You)</span>{% endif %}
+          </div>
+          <div class="leaderboard-score">
+            <span class="score-value">{{ pts }}</span>
+            <span class="score-icon">{{ icons.icon('target') }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">{{ icons.icon('chart') }} Points over the season</h2>
       <div class="race-meta">
-        <span class="regular-badge">{{ season.races|length }} weekend{{ 's' if season.races|length != 1 }}</span>
+        <span class="regular-badge">{{ weekends|length }} weekend{{ 's' if weekends|length != 1 }}</span>
       </div>
     </div>
     <div class="card-content">
-      {% for race in season.races %}
+      {% for race in weekends %}
       <div class="leaderboard-item">
         <div class="leaderboard-rank">
           <span class="rank-number">{{ race.round if race.round else '–' }}</span>
@@ -47,7 +94,7 @@
       {% if race.standings %}
       <div class="mobile-leaderboard" style="margin: 0 0 12px 0;">
         {% for name, pts in race.standings %}
-        <div class="leaderboard-item rank-{{ loop.index }}">
+        <div class="leaderboard-item rank-{{ loop.index }} {% if name == username %}current-user{% endif %}">
           <div class="leaderboard-rank">
             <span class="rank-number">{{ loop.index }}</span>
             {% if loop.index <= 3 %}
@@ -68,7 +115,7 @@
       {% endfor %}
     </div>
   </div>
-  {% endfor %}
+  {% endif %}
 </div>
 
 {% endblock %}

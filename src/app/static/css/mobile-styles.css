@@ -286,6 +286,36 @@ h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; }
 .back-button:hover { background: var(--surface-3); text-decoration: none; color: var(--text); }
 .back-button .icon { width: 20px; height: 20px; }
 
+/* Season switcher in the archive page header */
+.season-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.season-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.season-arrow:hover { background: var(--surface-3); text-decoration: none; color: var(--text); }
+.season-arrow.disabled { opacity: 0.35; pointer-events: none; }
+.season-arrow .icon { width: 18px; height: 18px; }
+
+.season-select {
+  width: auto;
+  padding: 6px 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
 /* ---------- Cards ---------- */
 .card {
   background: rgba(23, 23, 27, 0.3);

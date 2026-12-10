@@ -8,6 +8,7 @@ from ..services.password_reset_service import password_reset_service
 from ..services.user_service import user_service
 from ..services.view_models import build_overview_context
 from datetime import datetime
+from typing import Dict
 import pytz
 
 logger = get_logger(__name__)
@@ -97,22 +98,44 @@ def index():
 @main_bp.route("/history")
 @login_required
 def history():
-    """Archive/history page: per-season, per-weekend points of every user.
-    Archived seasons are immutable and keyed by stable user id; names are
-    resolved at render time (deleted accounts show as 'Deleted User')."""
-    seasons = []
-    for year in archive_service.get_season_years():
-        race_entries = []
-        for race_id, race in archive_service.get_season(year).get("races", {}).items():
+    """Archive page for one season (?season=YYYY, newest by default): season
+    leaderboard (sum of weekend totals) + per-weekend points summary. Keyed by
+    stable user id; names resolved at render time ('Deleted User' fallback)."""
+    years = archive_service.get_season_years()  # newest first
+    selected = request.args.get("season")
+    if selected not in years:
+        selected = years[0] if years else None
+
+    season_lb, weekends = [], []
+    if selected:
+        races = archive_service.get_season(selected).get("races", {})
+        totals: Dict[str, int] = {}
+        for race in races.values():
+            for uid, pts in race.get("totals", {}).items():
+                totals[uid] = totals.get(uid, 0) + pts
+        season_lb = sorted(
+            ((user_service.name_of(u) or "Deleted User", p) for u, p in totals.items()),
+            key=lambda kv: (-kv[1], kv[0]),
+        )
+        for race_id, race in races.items():
             standings = sorted(
                 ((user_service.name_of(uid) or "Deleted User", pts)
                  for uid, pts in race.get("totals", {}).items()),
                 key=lambda kv: (-kv[1], kv[0]),
             )
-            race_entries.append({"id": race_id, **race, "standings": standings})
-        race_entries.sort(key=lambda r: (r.get("date") or "", r.get("round") or 0))
-        seasons.append({"year": year, "races": race_entries})
-    return render_template("history.html", seasons=seasons)
+            weekends.append({"id": race_id, **race, "standings": standings})
+        weekends.sort(key=lambda r: (r.get("date") or "", r.get("round") or 0))
+
+    idx = years.index(selected) if selected in years else -1
+    prev_year = years[idx + 1] if 0 <= idx < len(years) - 1 else None  # older season
+    next_year = years[idx - 1] if idx > 0 else None                     # newer season
+    return render_template(
+        "history.html",
+        username=session["username"],
+        years=years, year=selected,
+        season_lb=season_lb, weekends=weekends,
+        prev_year=prev_year, next_year=next_year,
+    )
 
 
 @main_bp.route("/leaderboard")

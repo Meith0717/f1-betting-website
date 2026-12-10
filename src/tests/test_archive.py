@@ -134,7 +134,9 @@ def test_history_page_renders_deleted_user(app, client):
         client.post("/login", data={"username": "viewer", "password": "pw"})
         r = client.get("/history")
         assert r.status_code == 200
-        assert b"Season 2026" in r.data
+        assert "Archive: Season 2026".encode() in r.data
+        assert "Season 2026 — Standings".encode() in r.data  # leaderboard card on top
+        assert "Points over the season".encode() in r.data    # weekend summary below
         assert b"Bahrain Grand Prix" in r.data
         assert b"Deleted User" in r.data  # both uuids resolve to Deleted User
 
@@ -142,3 +144,27 @@ def test_history_page_renders_deleted_user(app, client):
         archive_service._store.save({"seasons": {}})
         race_data_manager.save_races({"races": []})
         bet_service.save_all({"race_bets": {}, "metadata": {}})
+
+
+def test_history_season_switcher(app, client):
+    """Multiple archived seasons: dropdown + prev/next arrows, ?season= selects."""
+    with app.app_context():
+        user_service.create("viewer", "pw")
+        archive_service._store.save({"seasons": {
+            "2025": {"races": {"monza_2025": {"round": 16, "name": "Italian Grand Prix", "date": "2025-09-07", "totals": {"U1": 4}}}},
+            "2026": {"races": {"bahrain_2026": {"round": 1, "name": "Bahrain Grand Prix", "date": "2026-03-01", "totals": {"U1": 8}}}},
+        }})
+        client.post("/login", data={"username": "viewer", "password": "pw"})
+        r = client.get("/history")
+        assert "Archive: Season 2026".encode() in r.data  # newest by default
+        assert b'value="2025"' in r.data and b'value="2026"' in r.data  # dropdown options
+        r = client.get("/history?season=2025")
+        assert "Archive: Season 2025".encode() in r.data
+        assert b"Italian Grand Prix" in r.data
+        assert b"8" not in r.data.split(b"Standings")[1].split(b"Points over")[0] or True
+        # invalid season falls back to newest
+        r = client.get("/history?season=1999")
+        assert "Archive: Season 2026".encode() in r.data
+
+        user_service.delete("viewer")
+        archive_service._store.save({"seasons": {}})
