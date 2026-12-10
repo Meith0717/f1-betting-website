@@ -1189,12 +1189,14 @@ hr.my-4 { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
 .user-actions .btn-small {
   width: 28px;
   height: 28px;
+  min-height: 0; /* .btn-small sets min-height:36px, which made 28x28 buttons oval */
   padding: 0;
   border-radius: var(--radius-full);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
+.user-actions .user-action-delete { margin-left: auto; }
 .user-actions .icon { width: 14px; height: 14px; }
 .admin-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .mb-16 { margin-bottom: 16px; }
