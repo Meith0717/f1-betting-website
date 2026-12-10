@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% import '_icons.html' as icons %}
+{% block content %}
+
+<div class="auth-container">
+  <div class="card auth-card">
+    <h1>{{ icons.icon('megaphone') }} Change Email</h1>
+
+    <form method="POST" action="{{ url_for('main.change_email') }}" class="auth-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <p class="form-hint">
+        Current email: <strong>{{ email or 'not set' }}</strong> — used for account recovery (password reset, deletion).
+      </p>
+      <div class="form-group">
+        <label for="current_password">Current Password</label>
+        <input
+          type="password"
+          id="current_password"
+          name="current_password"
+          required
+          class="form-control"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="new_email">New Email</label>
+        <input
+          type="email"
+          id="new_email"
+          name="new_email"
+          required
+          placeholder="you@example.com"
+          class="form-control"
+        />
+      </div>
+
+      <div class="form-actions mt-4">
+        <button type="submit" class="btn btn-primary btn-block">Change Email</button>
+        <a href="{{ url_for('main.profile') }}" class="btn btn-secondary btn-block">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}

@@ -30,6 +30,10 @@
           <span>{{ username }}</span>
         </div>
         <div class="profile-info-item">
+          <strong>Email:</strong>
+          <span>{{ icons.icon('megaphone') }} {{ users[username].email or 'Not set' }}</span>
+        </div>
+        <div class="profile-info-item">
           <strong>Account Type:</strong>
           <span>{% if users[username].is_admin %}{{ icons.icon('crown') }} Administrator{% else %}{{ icons.icon('user') }} Regular User{% endif %}</span>
         </div>
@@ -71,6 +75,7 @@
     <div class="card-content">
       <div class="profile-actions">
         <a href="{{ url_for('main.change_password') }}" class="btn btn-secondary">{{ icons.icon('lock') }} Change Password</a>
+        <a href="{{ url_for('main.change_email') }}" class="btn btn-secondary">{{ icons.icon('megaphone') }} Change Email</a>
         <a href="{{ url_for('main.delete_account') }}" class="btn btn-danger">{{ icons.icon('trash') }} Delete Account</a>
       </div>
     </div>

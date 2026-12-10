@@ -50,6 +50,7 @@ def register():
     if request.method == "POST":
         username = request.form.get("username")
         password = request.form.get("password")
+        email = request.form.get("email", "").strip()
 
         if not username or not password:
             flash("Username and password are required", "error")
@@ -57,8 +58,10 @@ def register():
             flash("Registration is invitation only", "error")
         elif username in users:
             flash("Username already exists", "error")
+        elif email and not user_service.is_valid_email(email):
+            flash("Please enter a valid email address", "error")
         else:
-            user_service.create(username, password, is_admin=False)
+            user_service.create(username, password, is_admin=False, email=email or None)
             if valid_invite:
                 invite_service.consume(invite_token)
             flash("Registration successful! Please login.", "success")

@@ -152,6 +152,28 @@ def change_password():
     return render_template("user/change_password.html", username=session["username"])
 
 
+@main_bp.route("/profile/email", methods=["GET", "POST"])
+@login_required
+def change_email():
+    """Change-email page (GET) and handler (POST — requires current password)."""
+    username = session["username"]
+
+    if request.method == "POST":
+        current = request.form.get("current_password")
+        new_email = request.form.get("new_email", "").strip()
+
+        if not user_service.verify_password(user_service.get(username)["password"], current):
+            flash("Current password is incorrect", "error")
+        elif not user_service.is_valid_email(new_email):
+            flash("Please enter a valid email address", "error")
+        else:
+            user_service.update(username, email=new_email)
+            flash("Email address updated!", "success")
+            return redirect(url_for("main.profile"))
+
+    return render_template("user/change_email.html", username=username, email=user_service.get(username).get("email"))
+
+
 @main_bp.route("/profile/delete", methods=["GET", "POST"])
 @login_required
 def delete_account():

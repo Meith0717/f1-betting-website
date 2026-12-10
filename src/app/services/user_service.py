@@ -5,6 +5,7 @@ Consolidates all user CRUD operations in one place.
 """
 
 import hashlib
+import re
 import secrets
 from datetime import datetime
 from typing import Dict, Optional
@@ -15,6 +16,9 @@ from ..core import SqliteStore, get_logger
 from ..core.db import store_lock
 
 logger = get_logger(__name__)
+
+# Pragmatic email check — account mail (password reset, deletion), not a spec-compliant validator
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 class UserService:
@@ -58,6 +62,11 @@ class UserService:
         )
         return new_hash.hex() == hashed
 
+    @staticmethod
+    def is_valid_email(email: str) -> bool:
+        """Basic email format check (used for the account email, not notifications)."""
+        return bool(email) and bool(_EMAIL_RE.match(email)) and len(email) <= 254
+
     # -- CRUD ---------------------------------------------------------------
 
     def load_all(self) -> Dict[str, dict]:
@@ -85,13 +94,14 @@ class UserService:
         username: str,
         password: str,
         is_admin: bool = False,
+        email: Optional[str] = None,
     ) -> dict:
-        """Create a new user and return the user dict."""
+        """Create a new user and return the user dict. Email is optional."""
         with store_lock():
             users = self.load_all()
             user = {
                 "password": self.hash_password(password),
-                "email": None,
+                "email": email or None,
                 "last_login": None,
                 "is_admin": is_admin,
                 "anonymous": False,
