@@ -175,39 +175,6 @@ class BetService:
             self.save_all(data)
         return True
 
-    def clear_awarded_points(self) -> int:
-        """Zero all awarded points on bets (admin 'reset points').
-        Scores are derived from bets, so this resets the leaderboard.
-        Returns the number of bets that had points."""
-        with store_lock():
-            data = self.load_all()
-            cleared = 0
-            for entry in data.get("race_bets", {}).values():
-                for bet in entry.get("user_bets", {}).values():
-                    had_points = bool(bet.get("points_awarded"))
-                    bet["drivers"] = [
-                        {
-                            "driver": d.get("driver") if isinstance(d, dict) else d,
-                            "team": d.get("team") if isinstance(d, dict) else None,
-                            "points": 0,
-                        }
-                        for d in bet.get("drivers", [])
-                    ]
-                    fl = bet.get("fastest_lap")
-                    bet["fastest_lap"] = (
-                        {"driver": fl.get("driver", fl) if isinstance(fl, dict) else fl, "points": 0}
-                        if fl else None
-                    )
-                    bet["perfect_podium"] = 0
-                    bet["points_awarded"] = 0
-                    bet.pop("points_breakdown", None)  # legacy shape
-                    if had_points:
-                        cleared += 1
-            self.save_all(data)
-        if cleared:
-            logger.info("Zeroed points on %d bets (points reset)", cleared)
-        return cleared
-
     # -- Race lifecycle -----------------------------------------------------
 
     def close_race(self, race_id: str, data: Dict = None, save: bool = True,

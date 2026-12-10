@@ -97,27 +97,11 @@ def test_leaderboard_tiebreak_by_reached_first(app):
         _cleanup()
 
 
-def test_reset_points_clears_bets(app):
-    """Admin 'reset points' clears awarded points on bets, zeroing the board."""
-    with app.app_context():
-        _setup()
-        bet_service.place_bet("test_user1", "test_race_3", ["ver", "ham", "lec"], "ver")
-        resolution_service.resolve_with_results("test_race_3", ["ver", "ham", "lec"], "ver")
-        assert user_service.get_score("test_user1") == 8
-
-        cleared = bet_service.clear_awarded_points()
-        assert cleared == 1
-        assert user_service.get_score("test_user1") == 0
-        assert user_service.get_leaderboard()[0][1]["score"] == 0
-        _cleanup()
-
-
 if __name__ == "__main__":
     from app import create_app
     app = create_app()
     test_score_derived_from_bets(app)
     test_leaderboard_tiebreak_by_reached_first(app)
-    test_reset_points_clears_bets(app)
     print("Score derivation tests passed!")
 
 

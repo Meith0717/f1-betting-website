@@ -284,15 +284,6 @@ def send_test_notification(username):
     return redirect(url_for("admin.admin_users"))
 
 
-@admin_bp.route("/reset-all-points", methods=["POST"])
-@admin_required
-def reset_all_points():
-    """Reset all points: clears awarded points on every bet (scores derive from bets)."""
-    cleared = bet_service.clear_awarded_points()
-    flash(f"All user points have been reset to 0! ({cleared} bets cleared)", "success")
-    return redirect(url_for("admin.admin_users"))
-
-
 @admin_bp.route("/recalculate-points", methods=["POST"])
 @admin_required
 def recalculate_points():
