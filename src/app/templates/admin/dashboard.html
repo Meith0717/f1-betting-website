@@ -28,19 +28,19 @@
         <div class="card-value">{{ races|length }}</div>
       </div>
     </div>
-    <div class="card stat-card">
-      <div class="card-content">
-        <h3 class="card-title">{{ icons.icon('flag') }} Season {{ season_year or '—' }}</h3>
-        <div class="card-value">
-          {% if season_state == 'active' %}
-          <span class="status-indicator resolved">{{ icons.icon('clock') }} Active</span>
-          {% elif season_state == 'closed' %}
-          <span class="status-indicator season-closed">{{ icons.icon('trophy') }} Closed</span>
-          {% else %}
-          <span class="status-indicator break">{{ icons.icon('flag') }} Break</span>
-          {% endif %}
-        </div>
-      </div>
+  </div>
+
+  <!-- Season state -->
+  <div class="card season-state-row">
+    <div class="card-content">
+      <span class="season-state-label">{{ icons.icon('flag') }} Season {{ season_year or '—' }}</span>
+      {% if season_state == 'active' %}
+      <span class="status-indicator resolved">{{ icons.icon('clock') }} Active</span>
+      {% elif season_state == 'closed' %}
+      <span class="status-indicator season-closed">{{ icons.icon('trophy') }} Closed</span>
+      {% else %}
+      <span class="status-indicator break">{{ icons.icon('flag') }} Break</span>
+      {% endif %}
     </div>
   </div>
 
