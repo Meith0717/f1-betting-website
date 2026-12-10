@@ -288,7 +288,6 @@ class EventManager:
 
         logger.info("Running weekly refresh")
         was_season_over = race_data_manager.is_season_over()
-        old_season_year = race_data_manager.get_season_year() if was_season_over else None
         if race_data_manager.update_races_from_api():
             logger.info("Race schedule refreshed from F1 API")
             if was_season_over and not race_data_manager.is_season_over():
