@@ -98,10 +98,11 @@ class MailService:
                 if cfg["username"]:
                     server.login(cfg["username"], cfg["password"])
                 server.send_message(msg)
-            logger.info("Mail sent to %s (%s)", to, subject)
+            # Never log the recipient address — emails are personal data
+            logger.info("Mail sent (%s)", subject)
             return {"success": True, "error": ""}
         except Exception as e:
-            logger.error("Failed to send mail to %s: %s", to, e)
+            logger.error("Failed to send mail (%s): %s", subject, e)
             return {"success": False, "error": str(e)}
 
     def send_test(self, to: str) -> Dict:

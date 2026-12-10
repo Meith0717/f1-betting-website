@@ -53,6 +53,11 @@ class PushManager:
 
     # -- Subscription CRUD --------------------------------------------------
 
+    def _log_ref(self, username: str) -> str:
+        """Stable user id for log lines — never log the username itself, so a
+        deleted account leaves no name behind in the logs."""
+        return self._load().get("users", {}).get(username, {}).get("id") or "unknown"
+
     def add_subscription(self, username: str, endpoint: str, p256dh: str, auth: str) -> bool:
         """Add or update a push subscription on the user's document."""
         try:
@@ -74,12 +79,12 @@ class PushManager:
                         "created_at": timezone_utils.now_iso(),
                         "updated_at": timezone_utils.now_iso(),
                     })
-                    logger.info("Added push subscription for %s", username)
+                    logger.info("Added push subscription for user %s", self._log_ref(username))
 
                 self._save(data)
             return True
         except Exception as e:
-            logger.error("Error adding subscription for %s: %s", username, e)
+            logger.error("Error adding subscription for user %s: %s", self._log_ref(username), e)
             return False
 
     def remove_subscription(self, username: str, endpoint: str) -> bool:
@@ -98,10 +103,10 @@ class PushManager:
                     del user["push_subscriptions"]
 
                 self._save(data)
-            logger.info("Removed push subscription for %s", username)
+            logger.info("Removed push subscription for user %s", self._log_ref(username))
             return True
         except Exception as e:
-            logger.error("Error removing subscription for %s: %s", username, e)
+            logger.error("Error removing subscription for user %s: %s", self._log_ref(username), e)
             return False
 
     def remove_all_subscriptions(self, username: str) -> int:
@@ -115,10 +120,10 @@ class PushManager:
                 count = len(user["push_subscriptions"])
                 del user["push_subscriptions"]
                 self._save(data)
-            logger.info("Removed %d push subscriptions for %s", count, username)
+            logger.info("Removed %d push subscriptions for user %s", count, self._log_ref(username))
             return count
         except Exception as e:
-            logger.error("Error removing all subscriptions for %s: %s", username, e)
+            logger.error("Error removing all subscriptions for user %s: %s", self._log_ref(username), e)
             return 0
 
     # -- Queries ------------------------------------------------------------
@@ -193,15 +198,15 @@ class PushManager:
                     self.remove_subscription(username, sub["endpoint"])
                     failed += 1
                     errors.append({"endpoint": sub["endpoint"], "error": f"stale subscription (HTTP {status})", "action": "removed"})
-                    logger.warning("Removed stale push subscription for %s (HTTP %s)", username, status)
+                    logger.warning("Removed stale push subscription for user %s (HTTP %s)", self._log_ref(username), status)
                 else:
                     failed += 1
                     errors.append({"endpoint": sub["endpoint"], "error": str(e)})
-                    logger.error("Push failed for %s: %s", username, e)
+                    logger.error("Push failed for user %s: %s", self._log_ref(username), e)
             except Exception as e:
                 failed += 1
                 errors.append({"endpoint": sub["endpoint"], "error": str(e)})
-                logger.error("Push failed for %s: %s", username, e)
+                logger.error("Push failed for user %s: %s", self._log_ref(username), e)
 
         return {"success": failed == 0, "sent": sent, "failed": failed, "errors": errors}
 

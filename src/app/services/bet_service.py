@@ -146,9 +146,10 @@ class BetService:
                 "created_at": timezone_utils.now_iso(),
             }
             self.save_all(data)
+        # Log the stable id, never the username (deleted accounts leave no name in logs)
         logger.info(
-            "Bet placed: %s on %s/%s - %s (FL: %s)",
-            username, race_id, session, drivers, fastest_lap,
+            "Bet placed: user %s on %s/%s - %s (FL: %s)",
+            self._uid(username), race_id, session, drivers, fastest_lap,
         )
         return True
 

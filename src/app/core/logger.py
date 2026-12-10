@@ -5,7 +5,9 @@ Usage:
     from .core.logger import get_logger
     logger = get_logger(__name__)
 
-    logger.info("Bet placed: %s on %s", username, race_id)
+    # Log stable user ids, never usernames — deleted accounts must leave
+    # no name behind in the log files:
+    logger.info("Bet placed: user %s on %s", user_id, race_id)
 
 Call setup_logging() once at app startup to configure the root logger
 with file + console handlers. All named loggers propagate to root.
