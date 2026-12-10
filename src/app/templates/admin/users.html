@@ -49,6 +49,7 @@
           </div>
         </div>
         <div class="race-meta-line">
+          <span>{{ icons.icon('email') }} {{ user_data.email or 'no email set' }}</span>
           <span>{{ icons.icon('clock') }} {{ user_data.last_login[:10]|date_fmt if user_data.last_login else 'never logged in' }}</span>
           <span>{{ icons.icon('target') }} {{ user_data.score }} pts</span>
         </div>
