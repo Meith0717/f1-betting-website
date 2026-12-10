@@ -155,7 +155,9 @@ def build_betting_dashboard(bet_service, race_manager, username: str = None) -> 
         if info.get("status") not in ("closed", "resolved"):
             continue
         race_id = key.partition(":")[0]
-        race_info = race_dict.get(race_id) or {"name": f"Race {race_id}", "id": race_id}
+        race_info = race_dict.get(race_id) or {
+            "name": f"Race {race_id}", "id": race_id, "round": None, "sessions": [], "date": "",
+        }
         if race_info.get("canceled"):
             continue
         seen_races.add(race_id)

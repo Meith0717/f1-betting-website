@@ -24,7 +24,8 @@
       <div class="bet-selections-section">
         <h3 class="card-subtitle">{{ icons.icon('podium') }} {% if mode == 'edit' %}Update Your Prediction{% else %}Your Prediction{% endif %}</h3>
 
-        <form method="POST" action="{{ url_for('betting.' + ('edit_bet' if mode == 'edit' else 'place_bet'), race_id=race.get('id', race_id)) }}" class="bet-form-inner">
+        <form method="POST" action="{{ url_for('betting.' + ('edit_bet' if mode == 'edit' else 'place_bet'), race_id=race.id) }}" class="bet-form-inner">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
           {% if mode != 'edit' %}
           <div class="form-hint mb-4">

@@ -26,7 +26,8 @@
             {% else %}
             <span class="status-indicator closed">{{ icons.icon('lock') }} Closed</span>
             {% if is_admin and race_data.bet_count > 0 %}
-            <form method="POST" action="{{ url_for('betting.resolve_race_from_api', race_id=race_id) }}" class="inline-form">
+            <form method="POST" action="{{ url_for('betting.resolve_race_from_api', race_id=race_id.partition(':')[0]) }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn btn-success btn-small">{{ icons.icon('target') }} Resolve</button>
             </form>
             {% endif %}

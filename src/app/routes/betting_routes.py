@@ -87,7 +87,7 @@ def edit_bet(race_id):
         flash("You can no longer edit this bet.", "error")
         return redirect(url_for("main.index"))
 
-    existing = bet_service.get_user_bets(username).get(race_id)
+    existing = bet_service.get_user_bets(username).get(bet_service.bet_key(race_id))
     if not existing:
         flash("Bet not found", "error")
         return redirect(url_for("betting.betting_dashboard"))
