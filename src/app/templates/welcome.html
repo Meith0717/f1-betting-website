@@ -10,16 +10,22 @@
     </div>
 
     <div class="card welcome-card">
-      <p class="welcome-description">
-        Welcome to the ultimate Formula 1 betting experience! Sign in to start betting on races.
-      </p>
-
       {% if user_count == 0 %}
+      <!-- Fresh install: setup only -->
+      <p class="welcome-description">
+        Welcome to the ultimate Formula 1 betting experience! Set up the first account to get started.
+      </p>
       <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-block btn-large">
         Set up the first admin account
       </a>
-      <p class="auth-footer-text">Fresh install — the first account becomes admin</p>
-      {% endif %}
+      <div class="auth-footer">
+        <p class="auth-footer-text">Fresh install — the first account becomes admin</p>
+      </div>
+      {% else %}
+      <!-- Normal login -->
+      <p class="welcome-description">
+        Welcome to the ultimate Formula 1 betting experience! Sign in to start betting on races.
+      </p>
 
       <form method="POST" action="{{ url_for('auth.login') }}" class="auth-form">
         <div class="form-group">
@@ -58,7 +64,6 @@
         </button>
       </form>
 
-      {% if user_count > 0 %}
       <div class="auth-footer">
         <p class="auth-footer-text">Invitation only — ask an admin for an invite link</p>
       </div>
