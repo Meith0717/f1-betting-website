@@ -42,12 +42,16 @@ function updateCountdown(targetDate, element, isInline = false) {
     // Check if this is a betting countdown timer
     if (element.id && element.id.startsWith('betting-countdown-')) {
       element.innerHTML = '<span class="countdown-expired">Betting closed</span>';
-      console.log('Betting countdown expired, refreshing page...');
-      // Refresh page to update bet status
-      setTimeout(() => {
-        console.log('Refreshing page now...');
-        window.location.reload();
-      }, 2000); // Refresh after 2 seconds to allow user to see the message
+      // Only reload if the countdown was actively running (race was in the
+      // future when the timer was initialized) — prevents reload loops when
+      // the page loads with the race time already past.
+      if (element.dataset.wasFuture === 'true') {
+        console.log('Betting countdown expired, refreshing page...');
+        setTimeout(() => {
+          console.log('Refreshing page now...');
+          window.location.reload();
+        }, 2000);
+      }
     } else {
       element.innerHTML = '<span class="countdown-expired">Started</span>';
     }
@@ -96,6 +100,7 @@ function initializeBettingCountdowns() {
         
         // Only show countdown if race is in the future
         if (raceDate > now) {
+          timerElement.dataset.wasFuture = 'true';
           updateCountdown(raceDate, timerElement, true); // inline format
           const timer = setInterval(
             () => updateCountdown(raceDate, timerElement, true),
