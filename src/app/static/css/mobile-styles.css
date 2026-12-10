@@ -676,6 +676,48 @@ select.form-control {
 .leaderboard-item.current-user .username { color: var(--primary); }
 .leaderboard-rank { display: flex; align-items: center; gap: 4px; min-width: 36px; }
 .rank-number { font-size: 15px; font-weight: 800; color: var(--text-secondary); }
+
+/* ---------- Archive: compact weekend rows ---------- */
+.weekend-list { display: flex; flex-direction: column; }
+.weekend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.weekend-row:last-child { border-bottom: none; padding-bottom: 0; }
+.weekend-row:first-child { padding-top: 0; }
+.weekend-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.weekend-round {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  background: var(--surface-3);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+}
+.weekend-text { display: flex; flex-direction: column; min-width: 0; }
+.weekend-name { font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.weekend-date { font-size: 12px; color: var(--text-muted); }
+.weekend-pts { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.weekend-pill {
+  background: var(--surface-3);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+.weekend-pill.you { background: var(--primary-soft); color: var(--primary); }
+.weekend-empty { font-size: 12px; color: var(--text-muted); }
 .rank-medal .icon { width: 18px; height: 18px; color: var(--accent); }
 .leaderboard-user { flex: 1; display: flex; align-items: center; }
 .username { font-weight: 600; font-size: 15px; color: var(--text); }
