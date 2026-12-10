@@ -29,10 +29,6 @@ def create_app():
     log_dir = os.path.join(app.instance_path, "logs") if app.instance_path else "logs"
     setup_logging(log_dir)
 
-    # One-time merge of the legacy invites/password_resets stores into 'links'
-    from .services.link_service import migrate_link_stores
-    migrate_link_stores()
-
     # Wire service dependencies (avoids circular imports at module level)
     from .race_data_manager import race_data_manager
     from .push_manager import push_manager

@@ -82,22 +82,6 @@ class TestInviteService:
         fresh_invite_store.create("new@b.c")
         assert old_hash not in fresh_invite_store._store.load()["links"]
 
-    def test_migrate_legacy_link_stores(self):
-        """Legacy 'invites'/'password_resets' docs merge into one 'links' doc by purpose."""
-        import os
-        from app.core.db import Database
-        from app.services.link_service import migrate_link_stores
-
-        tmp = tempfile.mkdtemp()
-        db = Database(os.path.join(tmp, "m.db"))
-        db.save_doc("invites", {"invites": {"h1": {"email": "a@b.c", "created_at": "2026-01-01T00:00:00+00:00", "used": False}}})
-        db.save_doc("password_resets", {"resets": {"h2": {"username": "bob", "created_at": "2026-01-01T00:00:00+00:00", "used": False}}})
-        assert migrate_link_stores(db) == 2
-        links = db.load_doc("links", {})
-        assert links["links"]["h1"]["purpose"] == "invite"
-        assert links["links"]["h2"]["purpose"] == "password-reset"
-        assert not db.has_doc("invites") and not db.has_doc("password_resets")  # legacy rows deleted
-        assert migrate_link_stores(db) == 0  # idempotent
 
 
 class TestInviteRoutes:

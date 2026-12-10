@@ -17,7 +17,7 @@ from typing import Dict, Optional
 from itsdangerous import URLSafeTimedSerializer
 
 from ..core import SqliteStore, config
-from ..core.db import Database, store_lock
+from ..core.db import store_lock
 from ..core.logger import get_logger
 from ..timezone_utils import timezone_utils
 
@@ -130,35 +130,3 @@ def purge_all_links(store: SqliteStore = None) -> int:
     if count:
         logger.info("Purged %d link entries", count)
     return count
-
-
-def migrate_link_stores(db: Database = None) -> int:
-    """One-time merge of the legacy 'invites' / 'password_resets' stores into
-    the unified 'links' store. Returns the number of links migrated."""
-    db = db or Database()
-    if not (db.has_doc("invites") or db.has_doc("password_resets")):
-        return 0
-    links_store = SqliteStore("links", default={"links": {}}, db=db)
-    migrated = 0
-    with store_lock():
-        data = links_store.load()
-        # legacy store name -> (inner key, purpose)
-        for old_name, inner_key, purpose in (
-            ("invites", "invites", "invite"),
-            ("password_resets", "resets", "password-reset"),
-        ):
-            if not db.has_doc(old_name):
-                continue
-            old = db.load_doc(old_name, {})
-            entries = old.get(inner_key, {}) if isinstance(old, dict) else {}
-            for h, entry in entries.items():
-                if h in data["links"]:
-                    continue
-                data["links"][h] = {**entry, "purpose": purpose}
-                migrated += 1
-            db.delete_doc(old_name)  # remove the legacy store row entirely
-        if migrated:
-            links_store.save(data)
-    if migrated:
-        logger.info("Merged %d legacy link entries into the 'links' store", migrated)
-    return migrated

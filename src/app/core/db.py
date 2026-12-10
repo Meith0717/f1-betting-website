@@ -1,5 +1,5 @@
 """
-SQLite-backed document storage — replaces the per-file JsonStore stores.
+SQLite-backed document storage — one JSON document per named store.
 
 One SQLite database file (default: <src>/app/data/app.db, inside the
 existing ./data bind mount in Docker) holds one JSON document per named
@@ -43,111 +43,6 @@ CREATE TABLE IF NOT EXISTS stores (
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 )
 """
-
-# Legacy JSON file -> store name. The document shape is normalized on import
-# (see _normalize_legacy_shapes). race_results.json and push_subscriptions.json
-# are NOT separate stores anymore — they are folded into the bets/users stores.
-LEGACY_FILES = {
-    "users.json": "users",
-    "bets.json": "bets",
-    "invites.json": "invites",
-    "mail_config.json": "mail_config",
-    "races.json": "races",
-    "canceled.json": "canceled",
-    "drivers.json": "drivers",
-}
-
-
-def _normalize_legacy_shapes(data_dir: str, db: "Database", imported: Dict[str, int]) -> None:
-    """Reshape freshly imported legacy JSON documents into the current store
-    shapes. Runs only for stores imported in this migration run (idempotent).
-
-    - users: drop score/score_history/email_notifications/created_at (scores are
-      derived from bets now), add anonymous=false, fold push_subscriptions.json
-      into the user docs (skipping subscriptions of deleted users).
-    - bets: pool keys get the ':Race' suffix, closed_at/results_notification_sent
-      are dropped, bet picks become {driver, team, points} (team from drivers.json,
-      points from the legacy points_breakdown), and resolved pools get their
-      'results' (top3 + fastest lap) from race_results.json.
-    """
-    from .json_store import JsonStore
-
-    if "users" in imported:
-        users = db.load_doc("users")
-        for u in users.get("users", {}).values():
-            for legacy_key in ("score", "score_history", "email_notifications", "created_at"):
-                u.pop(legacy_key, None)
-            u.setdefault("anonymous", False)
-        subs_path = os.path.join(data_dir, "push_subscriptions.json")
-        if os.path.exists(subs_path):
-            subs = JsonStore(subs_path).load().get("subscriptions", {})
-            for uname, lst in subs.items():
-                if uname in users.get("users", {}):
-                    users["users"][uname]["push_subscriptions"] = lst
-        db.save_doc("users", users)
-        logger.info("Normalized legacy users store (scores derived, subscriptions folded in)")
-
-    if "bets" in imported:
-        bets = db.load_doc("bets")
-        teams = {}
-        # drivers.json may already be renamed to .migrated (import renames each
-        # file right after importing it, normalization runs afterwards)
-        drivers_path = os.path.join(data_dir, "drivers.json")
-        if not os.path.exists(drivers_path):
-            drivers_path += ".migrated"
-        if os.path.exists(drivers_path):
-            for d in JsonStore(drivers_path).load().get("drivers", []):
-                if d.get("driverId"):
-                    teams[d["driverId"]] = d.get("teamId")
-
-        results = {}
-        rr_path = os.path.join(data_dir, "race_results.json")
-        if os.path.exists(rr_path):
-            results = JsonStore(rr_path).load()
-
-        pools = bets.get("race_bets", {})
-        renamed = {}
-        for key, pool in pools.items():
-            new_key = key if ":" in key else f"{key}:Race"
-            pool.pop("closed_at", None)
-            pool.pop("results_notification_sent", None)
-            for bet in pool.get("user_bets", {}).values():
-                bd = bet.pop("points_breakdown", None) or {}
-                bet["drivers"] = [
-                    {
-                        "driver": d,
-                        "team": teams.get(d),
-                        "points": bd.get(f"position_{i + 1}", 0),
-                    }
-                    for i, d in enumerate(bet.get("drivers", []))
-                ]
-                fl = bet.get("fastest_lap")
-                if fl:
-                    bet["fastest_lap"] = {"driver": fl, "points": bd.get("fastest_lap", 0)}
-                bet.pop("actual_fastest_lap", None)
-                bet.setdefault("perfect_podium", bd.get("perfect_podium", 0))
-                bet.setdefault("points_awarded", 0)
-            # Fold the cached race results into the pool
-            race_id = new_key.partition(":")[0]
-            raw = results.get(race_id)
-            if pool.get("status") == "resolved" and raw and raw.get("results"):
-                classified = sorted(
-                    (r for r in raw["results"] if str(r.get("position", "")).isdigit()),
-                    key=lambda r: int(r["position"]),
-                )
-                fl = raw.get("overall_fastest_lap") or {}
-                pool["results"] = {
-                    "top3": [
-                        {"driver": r.get("driverId"), "team": r.get("teamId")}
-                        for r in classified[:3]
-                    ],
-                    "fastest_lap": {"driver": fl["driverId"]} if fl.get("driverId") else None,
-                }
-            renamed[new_key] = pool
-        bets["race_bets"] = renamed
-        db.save_doc("bets", bets)
-        logger.info("Normalized legacy bets store (%d pools, results folded in)", len(renamed))
-
 
 class Database:
     """A single SQLite file holding one JSON document per named store."""
@@ -227,8 +122,7 @@ class Database:
 
 
 class SqliteStore:
-    """Drop-in replacement for JsonStore: same load()/save() document API,
-    backed by one named document in the SQLite database."""
+    """A named document in the SQLite database with a load()/save() API."""
 
     def __init__(self, name: str, default: Optional[Dict] = None, db: Database = None):
         self.name = name
@@ -248,32 +142,3 @@ class SqliteStore:
         self.db.save_doc(self.name, data)
 
 
-def migrate_json_to_db(data_dir: str = None, db: Database = None) -> Dict[str, int]:
-    """Import legacy JSON data files into SQLite. Idempotent: a store is
-    only imported when its row does not exist yet, so re-running after a
-    successful migration is a no-op. Returns {store_name: top_level_key_count}.
-    """
-    from .json_store import JsonStore
-
-    data_dir = data_dir or config.data_dir()
-    db = db or Database()
-    imported: Dict[str, int] = {}
-    for filename, store_name in LEGACY_FILES.items():
-        path = os.path.join(data_dir, filename)
-        if not os.path.exists(path) or db.has_doc(store_name):
-            continue
-        data = JsonStore(path).load()  # tolerates a corrupt file via its .bak
-        db.save_doc(store_name, data)
-        imported[store_name] = len(data) if isinstance(data, dict) else 0
-        # Rename after a successful import so the legacy file can never be
-        # re-imported (e.g. if the store row is ever deleted) — the has_doc
-        # guard already prevents this, this makes it structural.
-        os.rename(path, path + ".migrated")
-        logger.info(
-            "Migrated %s into store '%s' (%d top-level keys), renamed to .migrated",
-            path, store_name, imported[store_name],
-        )
-    if imported:
-        _normalize_legacy_shapes(data_dir, db, imported)
-        logger.info("JSON -> SQLite migration imported %d stores", len(imported))
-    return imported

@@ -1,6 +1,5 @@
-"""Tests for the SQLite storage layer (core/db.py) and the JSON migration."""
+"""Tests for the SQLite storage layer (core/db.py)."""
 
-import json
 import os
 import sys
 
@@ -9,7 +8,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from app.core import config
-from app.core.db import Database, SqliteStore, migrate_json_to_db
+from app.core.db import Database, SqliteStore
 
 
 @pytest.fixture()
@@ -55,37 +54,6 @@ class TestSqliteStore:
             conn.execute("INSERT INTO stores (name, doc) VALUES ('bad', 'not-json{')")
         store = SqliteStore("bad", default={"ok": True}, db=db)
         assert store.load() == {"ok": True}
-
-
-class TestMigration:
-    def _write_legacy(self, data_dir, filename, doc):
-        with open(os.path.join(data_dir, filename), "w") as f:
-            json.dump(doc, f)
-
-    def test_imports_legacy_files_once(self, tmp_path):
-        data_dir = str(tmp_path / "data")
-        os.makedirs(data_dir)
-        self._write_legacy(data_dir, "users.json", {"users": {"bob": {"score": 5}}})
-        self._write_legacy(data_dir, "races.json", {"races": [{"id": "r1"}]})
-        self._write_legacy(data_dir, "bets.json.bak", {"race_bets": {"stale": {}}})  # ignored
-        db = Database(str(tmp_path / "app.db"))
-
-        imported = migrate_json_to_db(data_dir=data_dir, db=db)
-        assert set(imported) == {"users", "races"}
-        # legacy score is dropped on import — scores are derived from bets now
-        bob = SqliteStore("users", db=db).load()["users"]["bob"]
-        assert "score" not in bob and bob["anonymous"] is False
-        assert SqliteStore("races", db=db).load()["races"][0]["id"] == "r1"
-        assert "bets" not in db.doc_names()
-
-        # idempotent: second run imports nothing, existing data untouched
-        SqliteStore("users", db=db).save({"users": {"bob": {"custom": 1}}})
-        assert migrate_json_to_db(data_dir=data_dir, db=db) == {}
-        assert SqliteStore("users", db=db).load()["users"]["bob"]["custom"] == 1
-
-    def test_missing_files_are_skipped(self, tmp_path):
-        db = Database(str(tmp_path / "app.db"))
-        assert migrate_json_to_db(data_dir=str(tmp_path / "empty"), db=db) == {}
 
 
 class TestDatabasePathConfig:
