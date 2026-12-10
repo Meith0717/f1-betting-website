@@ -468,6 +468,8 @@ select.form-control {
 
 .status-indicator.resolved { background: var(--success-soft); color: var(--success); }
 .status-indicator.closed { background: var(--warning-soft); color: var(--warning); }
+.status-indicator.season-closed { background: rgba(255, 215, 0, 0.12); color: var(--gold); }
+.status-indicator.break { background: var(--surface-3); color: var(--text-secondary); }
 
 .points-badge {
   font-size: 12px;

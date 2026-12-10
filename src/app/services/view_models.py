@@ -9,6 +9,22 @@ from typing import Dict, Optional, Tuple
 from ..timezone_utils import timezone_utils
 
 
+def season_view_state(race_manager, bet_service) -> str:
+    """Derived season state for the UI — one of:
+    - 'active': an upcoming non-canceled race exists (normal bet loop)
+    - 'closed': season over (schedule exists, nothing upcoming) AND bets exist
+    - 'break': everything else — empty/wiped calendar, or season over with no bets
+    """
+    if race_manager.get_next_race():
+        return "active"
+    if race_manager.is_season_over() and any(
+        pool.get("user_bets")
+        for pool in bet_service.load_all().get("race_bets", {}).values()
+    ):
+        return "closed"
+    return "break"
+
+
 def race_summary(race: Dict) -> Dict:
     """Minimal race dict for bet form templates."""
     return {

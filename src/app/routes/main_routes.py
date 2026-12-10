@@ -67,25 +67,13 @@ def index():
         )
         overview["user_score"] = user_service.get_score(username)
 
-        season_over = race_data_manager.is_season_over()
-        has_bet_data = any(
-            pool.get("user_bets")
-            for pool in bet_service.load_all().get("race_bets", {}).values()
-        )
-        # One explicit overview state: an upcoming race -> normal dashboard;
-        # season over with bets -> complete hero; anything else (season break
-        # or no calendar at all) -> break card
-        if next_race:
-            view_state = "season"
-        elif season_over and has_bet_data:
-            view_state = "complete"
-        else:
-            view_state = "break"
+        from ..services.view_models import season_view_state
+        view_state = season_view_state(race_data_manager, bet_service)
         return render_template(
             "user/overview.html",
             username=username,
             view_state=view_state,
-            season_year=race_data_manager.get_season_year() if season_over else None,
+            season_year=race_data_manager.get_season_year() if view_state == "closed" else None,
             is_admin=user_service.is_admin(username),
             users=users,
             sorted_users=leaderboard,

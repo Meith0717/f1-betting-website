@@ -9,7 +9,7 @@
   </div>
 
   <!-- Rank Card (hidden when the season is over — the season card shows rank/score) -->
-  {% if view_state == 'season' %}
+  {% if view_state == 'active' %}
   <div class="card rank-card">
     <div class="card-content rank-card-content">
       <div class="rank-info">
@@ -80,7 +80,7 @@
       {% endif %}
     </div>
   </div>
-  {% elif view_state == 'complete' %}
+  {% elif view_state == 'closed' %}
   <!-- Season Over Hero Card -->
   <div class="card season-over-card">
     <div class="card-content season-over-hero">
@@ -119,7 +119,7 @@
   {% endif %}
 
   <!-- Betting Card (hidden when the season is over) -->
-  {% if view_state == 'season' %}
+  {% if view_state == 'active' %}
   <div class="card">
     <div class="card-header">
       <h3 class="card-title">{{ icons.icon('money') }} Betting</h3>

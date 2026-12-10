@@ -9,17 +9,6 @@
   {% include '_page_header.html' %}
 
   <!-- Season State (derived from the schedule) -->
-  <div class="card mobile-admin-section">
-    <div class="card-header">
-      <h2 class="card-title">{{ icons.icon('flag') }} Season {{ season_year or '—' }}</h2>
-      {% if season_over %}
-      <span class="status-indicator resolved">{{ icons.icon('check') }} Season complete</span>
-      {% else %}
-      <span class="status-indicator closed">{{ icons.icon('clock') }} In progress</span>
-      {% endif %}
-    </div>
-  </div>
-
   <!-- Data Management -->
   <div class="card mobile-admin-section">
     <div class="card-header">
