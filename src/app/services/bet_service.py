@@ -158,24 +158,6 @@ class BetService:
         if entry is not None and not entry.get("user_bets") and entry.get("status") == "active":
             del data["race_bets"][key]
 
-    def remove_user_bets(self, username: str) -> int:
-        """Remove all of a user's bets across every pool. Returns count removed."""
-        uid = self._uid(username)
-        with store_lock():
-            data = self.load_all()
-            removed = 0
-            for key in list(data["race_bets"].keys()):
-                entry = data["race_bets"][key]
-                if uid in entry.get("user_bets", {}):
-                    del entry["user_bets"][uid]
-                    removed += 1
-                    self._drop_empty(data, key)
-            if removed:
-                self.save_all(data)
-        if removed:
-            logger.info("Removed %d bets for deleted user %s", removed, username)
-        return removed
-
     def remove_bet(self, username: str, race_id: str, session: str = DEFAULT_SESSION) -> bool:
         """Remove a user's bet from a session pool. Cleans up empty pools."""
         uid = self._uid(username)

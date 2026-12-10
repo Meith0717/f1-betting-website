@@ -106,6 +106,22 @@ class LinkService:
                 entry["used_at"] = timezone_utils.now_iso()
                 self._store.save(data)
 
+    def revoke_for(self, **fields) -> int:
+        """Delete all unused tokens of this purpose matching the given fields
+        (e.g. username=... when the account is deleted). Returns count removed."""
+        with store_lock():
+            data = self._store.load()
+            removed = 0
+            for h, entry in list(data["links"].items()):
+                if entry.get("purpose") != self.purpose or entry.get("used"):
+                    continue
+                if all(entry.get(k) == v for k, v in fields.items()):
+                    del data["links"][h]
+                    removed += 1
+            if removed:
+                self._store.save(data)
+        return removed
+
     def list(self) -> Dict[str, Dict]:
         """This purpose's tracked links: {token_hash: entry}. Newest first."""
         with store_lock():

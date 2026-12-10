@@ -151,3 +151,34 @@ class TestUserIds:
         assert backfill_user_ids(bet_service, user_service) == 0  # idempotent
         user_service.delete("legacy_u")
         bet_service.save_all({"race_bets": {}, "metadata": {}})
+
+    def test_delete_keeps_bets_anonymized(self, client):
+        """Account deletion removes the profile but keeps bets under the stable
+        id; views render them as 'Deleted User' and open reset links are revoked."""
+        from app.services import bet_service
+        from app.services.view_models import build_betting_dashboard
+        from app.services.password_reset_service import password_reset_service
+        from app.race_data_manager import race_data_manager
+
+        user_service.create("gone_user", "pw")
+        uid = user_service.id_of("gone_user")
+        token = password_reset_service.create("gone_user")
+        bet_service.save_all({"race_bets": {"r_2026:Race": {"status": "resolved", "resolved_at": "2026-01-01T00:00:00+00:00", "user_bets": {
+            uid: {"drivers": [], "fastest_lap": None, "perfect_podium": 0, "points_awarded": 4, "created_at": ""},
+        }}}, "metadata": {}})
+
+        password_reset_service.revoke_for_user("gone_user")
+        user_service.delete("gone_user")
+
+        # bet kept under the id, no username left behind
+        pool = bet_service.load_all()["race_bets"]["r_2026:Race"]["user_bets"]
+        assert list(pool) == [uid]
+        # reset link revoked
+        assert password_reset_service.validate(token) is None
+        # leaderboard no longer lists the deleted user
+        assert all(name != "gone_user" for name, _ in user_service.get_leaderboard())
+        # race views render the orphan bet as "Deleted User"
+        dash = build_betting_dashboard(bet_service, race_data_manager)
+        names = [b["username"] for b in dash["r_2026:Race"]["bets"]]
+        assert names == ["Deleted User"]
+        bet_service.save_all({"race_bets": {}, "metadata": {}})

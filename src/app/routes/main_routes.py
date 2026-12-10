@@ -3,6 +3,7 @@ from ..auth_decorators import login_required
 from ..core.logger import get_logger
 from ..race_data_manager import race_data_manager
 from ..services import bet_service
+from ..services.password_reset_service import password_reset_service
 from ..services.user_service import user_service
 from ..services.view_models import build_overview_context
 from datetime import datetime
@@ -197,8 +198,9 @@ def delete_account():
         flash("Cannot delete the last admin account", "error")
         return redirect(url_for("main.profile"))
 
-    # Push subscriptions live on the user document, so they are deleted with it
-    bet_service.remove_user_bets(username)
+    # Bets stay (keyed by the stable id) and show as "Deleted User"; push
+    # subscriptions, personal data and open reset links die with the account.
+    password_reset_service.revoke_for_user(username)
     user_service.delete(username)
     session.pop("username", None)
     flash("Your account has been deleted. Goodbye!", "info")

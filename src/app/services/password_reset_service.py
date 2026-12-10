@@ -27,5 +27,9 @@ class PasswordResetService(LinkService):
         """All tracked reset links: {token_hash: entry}. Newest first."""
         return self.list()
 
+    def revoke_for_user(self, username: str) -> int:
+        """Delete all unused reset links for a user (e.g. on account deletion)."""
+        return self.revoke_for(username=username)
+
 
 password_reset_service = PasswordResetService()

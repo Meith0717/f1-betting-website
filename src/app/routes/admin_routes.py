@@ -305,7 +305,9 @@ def delete_user(username):
     if user.get("is_admin", False) and user_service.count_admins() <= 1:
         flash("Cannot delete the last admin. At least one admin must remain.", "error")
     else:
-        bet_service.remove_user_bets(username)  # subscriptions/bets die with the user doc
+        # Bets stay anonymized under the user's stable id ("Deleted User");
+        # subscriptions, personal data and open reset links die with the account.
+        password_reset_service.revoke_for_user(username)
         user_service.delete(username)
         flash(f"User {username} deleted successfully", "success")
     return redirect(url_for("admin.admin_users"))

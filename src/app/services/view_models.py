@@ -133,7 +133,8 @@ def _race_entry(race_id: str, info: Dict, race_info: Dict,
         "bet_count": len(user_bets),
         "has_others": len(user_bets) > (1 if uid and uid in user_bets else 0),
         "bets": [
-            {"username": user_service.name_of(k) or k, **bet_to_view(bd, short_names)}
+            # Unknown id = account deleted; the bet stays anonymized
+            {"username": user_service.name_of(k) or "Deleted User", **bet_to_view(bd, short_names)}
             for k, bd in display_bets.items()
         ],
     }
