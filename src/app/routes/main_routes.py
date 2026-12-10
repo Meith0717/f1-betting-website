@@ -72,11 +72,10 @@ def index():
 
         from ..services.view_models import season_view_state
         view_state = season_view_state(race_data_manager, archive_service)
-        # In 'closed' with an archive (e.g. right after purging season data), the
-        # rank card shows the archived season's rank/score; otherwise the live ones
+        # In 'closed' the rank card shows the last archived season's rank/score;
+        # in 'active' the live ones
         archive_years = archive_service.get_season_years()
-        has_archive = view_state == "closed" and bool(archive_years)
-        if has_archive:
+        if view_state == "closed" and archive_years:
             season_year = archive_years[0]
             totals: Dict[str, int] = {}
             for race in archive_service.get_season(season_year).get("races", {}).values():
@@ -92,7 +91,6 @@ def index():
             "user/overview.html",
             username=username,
             view_state=view_state,
-            has_archive=has_archive,
             season_year=season_year,
             is_admin=user_service.is_admin(username),
             users=users,
