@@ -404,11 +404,9 @@ def switch_season():
     elif result == "opened":
         year = race_data_manager.get_season_year()
         flash(f"Season {year} opened — new calendar data found, betting starts at 0 points.", "success")
-    elif result == "closed":
-        year = race_data_manager.get_season_year()
-        flash(f"Season {year} is archived (see History) and no new season data is available yet.", "info")
     else:
-        flash("No new season data — the calendar is unchanged. Try again after the first weekend of the new season.", "info")
+        year = race_data_manager.get_season_year()
+        flash(f"No new season data for a season after {year or '—'} — nothing was archived. Try again after the first weekend of the new season.", "info")
     return redirect(url_for("admin.admin_dashboard"))
 
 

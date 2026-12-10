@@ -63,28 +63,34 @@ class BetService:
         self._race_manager = race_manager
 
     def switch_season(self) -> str:
-        """The ONE season-switch action: archive the current season (if it is
-        over and not archived yet), then pull new calendar data.
-        Returns one of:
-          'blocked'      — a race is still upcoming, nothing was archived
-          'opened'       — new season data pulled (different, unarchived year)
-          'closed'       — current season is archived, no new data yet
-          'no-new-data'  — active season, pull found nothing new
+        """The ONE season-switch action. All conditions must hold before anything
+        is archived: no race upcoming AND new calendar data with a different,
+        unarchived season year. Only then are the old bets archived (immutable)
+        and the live bets deleted. Otherwise nothing is touched.
+        Returns 'blocked' (race upcoming), 'opened' (switch done), or
+        'no-new-data' (nothing archived).
         """
         rm = self._race_manager
-        old_year = rm.get_season_year() if rm else None
         if rm and rm.get_next_race() is not None:
             return "blocked"
-        if old_year and not archive_service.has_season(old_year):
-            self.reset_for_new_season()  # archive old bets (immutable) + delete live bets
+        old_year = rm.get_season_year() if rm else None
+        old_races = rm.get_all_races() if rm else []  # headers for the archive, before the pull replaces them
         if rm:
             rm.update_races_from_api()
         new_year = rm.get_season_year() if rm else None
-        if new_year and new_year != old_year and not archive_service.has_season(new_year):
-            return "opened"
-        if new_year and archive_service.has_season(new_year):
-            return "closed"
-        return "no-new-data"
+        if not new_year or new_year == old_year or archive_service.has_season(new_year):
+            return "no-new-data"
+        # new season available -> archive old bets under the old year, then clear
+        with store_lock():
+            data = self.load_all()
+            if data.get("race_bets"):
+                archive_service.archive_from_bets(data, old_races)
+                self.save_all({
+                    "race_bets": {},
+                    "metadata": {"created_at": timezone_utils.now_iso(), "version": "1.0"},
+                })
+        logger.info("Season switched to %s — old season %s archived, bets reset", new_year, old_year)
+        return "opened"
 
     def set_user_service(self, user_service) -> None:
         """Inject the user service (to resolve username <-> stable user id)."""

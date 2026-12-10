@@ -421,8 +421,8 @@ def test_switch_season_blocked_while_race_upcoming(app, client):
         bet_service.save_all({"race_bets": {}, "metadata": {}})
 
 
-def test_switch_season_archives_when_over(app, client):
-    """Season over: switch archives the season and clears bets (pull finds no new data in tests)."""
+def test_switch_season_no_new_data_archives_nothing(app, client, monkeypatch):
+    """No new season data -> the current season is NOT archived, bets stay."""
     from app.race_data_manager import race_data_manager as rdm
     from datetime import timedelta
     from app.timezone_utils import timezone_utils
@@ -437,12 +437,30 @@ def test_switch_season_archives_when_over(app, client):
         bet_service.save_all({"race_bets": {"test_2026:Race": {
             "status": "resolved", "resolved_at": "2026-01-01T00:00:00+00:00",
             "user_bets": {uid: {"drivers": [], "fastest_lap": None, "perfect_podium": 0, "points_awarded": 4, "created_at": ""}}}}, "metadata": {}})
-        result = bet_service.switch_season()
-        assert result in ("closed", "no-new-data")  # pull finds nothing new offline
+        # pull finds the same season (offline / unchanged) -> nothing archived
+        assert bet_service.switch_season() == "no-new-data"
+        assert archive_service.get_season_years() == []
+        assert bet_service.load_all()["race_bets"] != {}
+
+        # new season data appears (2027) -> archive old + clear bets
+        def fake_pull():
+            rdm.save_races({"races": [{"id": "bahrain_2027", "name": "Bahrain GP", "round": 1,
+                                       "date": (timezone_utils.utc_now() - timedelta(days=1)).date().isoformat(), "time": "15:00:00Z", "sessions": []}]})
+        # note: blocked-check uses the pre-pull schedule; make the 2027 race past so re-switch is not blocked
+            return True
+        monkeypatch.setattr(rdm, "update_races_from_api", fake_pull)
+        assert bet_service.switch_season() == "opened"
         assert archive_service.get_season_years() == ["2026"]
+        assert archive_service.get_season("2026")["races"]["test_2026"]["totals"] == {uid: 4}
         assert bet_service.load_all()["race_bets"] == {}
         from app.services.view_models import season_view_state
-        assert season_view_state(rdm, archive_service) == "closed"
+        assert season_view_state(rdm, archive_service) == "active"  # 2027 not archived
+
+        # switching again with no further new data -> no double archive
+        monkeypatch.setattr(rdm, "update_races_from_api", lambda: True)
+        assert bet_service.switch_season() == "no-new-data"
+        assert archive_service.get_season_years() == ["2026"]
+
         us.delete("adm")
         archive_service._store.save({"seasons": {}})
         rdm.save_races({"races": []})

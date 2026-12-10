@@ -293,9 +293,7 @@ class EventManager:
         from .services import bet_service
         result = bet_service.switch_season()
         if result == "opened":
-            logger.info("Season switch: new season %s opened, bets archived", race_data_manager.get_season_year())
-        elif result == "closed":
-            logger.info("Season switch: season %s archived, no new data yet", race_data_manager.get_season_year())
+            logger.info("Season switch: new season %s opened, old season archived", race_data_manager.get_season_year())
         logger.info("Race schedule refreshed from F1 API")
         if race_data_manager.update_drivers_from_api():
             logger.info("Drivers refreshed from F1 API")
