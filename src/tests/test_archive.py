@@ -210,7 +210,7 @@ def test_history_score_chart(app, client):
         }}}})
         client.post("/login", data={"username": "c1", "password": "pw"})
         html = client.get("/history").data.decode()
-        assert "Score progression" in html and "score-chart" in html
+        assert "Score progression" in html and "score-chart" in html  # merged charts card
         assert html.count("<polyline") == 2
         # legend shows both names
         assert "chart-legend" in html and "c1" in html and "c2" in html
@@ -286,7 +286,7 @@ def test_points_per_round_y_scale_uses_round_total(app, client):
         html = client.get("/history").data.decode()
         bars = html.split("Points per round")[1].split("Points over the season")[0]
         import re
-        rects = re.findall(r'<rect x="([\d.]+)" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"', bars)
+        rects = re.findall(r'<rect data-series="\d+" x="([\d.]+)" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"', bars)
         # every segment must stay inside the plot area (y >= top margin 10)
         assert all(float(y) >= 10 - 0.01 for x, y, h in rects), rects
         assert all(float(y) + float(h) <= 240 - 22 + 0.01 for x, y, h in rects), rects
@@ -303,4 +303,30 @@ def test_points_per_round_y_scale_uses_round_total(app, client):
         assert len(by_x) >= 2 and len(rects) == 3  # r1: 2 bars, r2: 1 bar
         user_service.delete("big")
         user_service.delete("small")
+        archive_service._store.save({"seasons": {}})
+
+
+def test_history_legend_toggle_markup(app, client):
+    """Legend items are clickable and every chart element carries data-series."""
+    with app.app_context():
+        user_service.create("t1", "pw")
+        user_service.create("t2", "pw")
+        u1, u2 = user_service.id_of("t1"), user_service.id_of("t2")
+        archive_service._store.save({"seasons": {"2026": {"races": {
+            "r1_2026": {"round": 1, "name": "R1", "date": "2026-03-01", "totals": {u1: 3, u2: 1}},
+            "r2_2026": {"round": 2, "name": "R2", "date": "2026-03-08", "totals": {u1: 5}},
+        }}}})
+        client.post("/login", data={"username": "t1", "password": "pw"})
+        html = client.get("/history").data.decode()
+        assert html.count('class="chart-legend-item" data-series=') == 2  # one shared legend, 2 users
+        assert "Season charts" in html  # both charts merged into one card
+        assert 'data-series="0"' in html and 'data-series="1"' in html
+        assert "chart-legend-item').forEach" in html or "chart-legend-item" in html and "addEventListener('click'" in html
+        # polylines, circles and rects are all tagged
+        assert '<polyline data-series="0"' in html
+        assert '<circle data-series="1"' in html
+        assert '<rect data-series="0"' in html
+        assert "chart-off" in html  # toggle class defined/used
+        user_service.delete("t1")
+        user_service.delete("t2")
         archive_service._store.save({"seasons": {}})

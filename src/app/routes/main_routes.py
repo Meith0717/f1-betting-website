@@ -187,6 +187,7 @@ def history():
                         "y": round(T + ih - seg_h, 1),
                         "h": round(seg_h, 1),
                         "color": s["color"],
+                        "series": j,
                     })
             bars.append({"round": rounds[i], "cx": round(gx + group_w / 2, 1), "segments": segments})
         chart_delta["bars"] = bars

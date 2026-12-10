@@ -78,9 +78,11 @@
   {% if chart.series and chart.rounds|length > 1 %}
   <div class="card">
     <div class="card-header">
-      <h2 class="card-title">{{ icons.icon('chart') }} Score progression</h2>
+      <h2 class="card-title">{{ icons.icon('chart') }} Season charts</h2>
+      <div class="race-meta"><span class="regular-badge">click a name to show/hide</span></div>
     </div>
     <div class="card-content">
+      <p class="chart-subtitle">Score progression (total)</p>
       {% set W = 640 %}{% set H = 240 %}{% set L = 34 %}{% set R = 8 %}{% set T = 10 %}{% set B = 22 %}
       {% set n = chart.rounds|length %}
       {% set iw = W - L - R %}{% set ih = H - T - B %}
@@ -95,30 +97,19 @@
         <text x="{{ gx }}" y="{{ H - 6 }}" class="chart-label" text-anchor="middle">{{ r }}</text>
         {% endfor %}
         {% for s in chart.series %}
-        <polyline fill="none" stroke="{{ s.color }}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"
+        {% set si = loop.index0 %}
+        <polyline data-series="{{ si }}" fill="none" stroke="{{ s.color }}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"
           points="{% for v in s.points %}{% set gx = L + (loop.index0 / (n - 1)) * iw if n > 1 else L + iw / 2 %}{% set gy = T + ih - (v / chart.max) * ih %}{{ gx|round(1) }},{{ gy|round(1) }} {% endfor %}"/>
         {% for v in s.points %}
         {% set gx = L + (loop.index0 / (n - 1)) * iw if n > 1 else L + iw / 2 %}
         {% set gy = T + ih - (v / chart.max) * ih %}
-        <circle cx="{{ gx|round(1) }}" cy="{{ gy|round(1) }}" r="3" fill="{{ s.color }}"/>
+        <circle data-series="{{ si }}" cx="{{ gx|round(1) }}" cy="{{ gy|round(1) }}" r="3" fill="{{ s.color }}"/>
         {% endfor %}
         {% endfor %}
       </svg>
-      <div class="chart-legend">
-        {% for s in chart.series %}
-        <span class="chart-legend-item"><span class="chart-dot" style="background: {{ s.color }};"></span>{{ s.name }}</span>
-        {% endfor %}
-      </div>
     </div>
-  </div>
-  {% endif %}
-
-  {% if chart_delta.series and chart_delta.rounds|length > 1 %}
-  <div class="card">
-    <div class="card-header">
-      <h2 class="card-title">{{ icons.icon('podium') }} Points per round</h2>
-    </div>
-    <div class="card-content">
+    <div class="card-content" style="padding-top: 0;">
+      <p class="chart-subtitle">Points per round</p>
       {% set G = chart_delta.geom %}
       <svg viewBox="0 0 {{ G.W }} {{ G.H }}" class="score-chart" role="img" aria-label="Points gained per round">
         {% for g in range(0, chart_delta.max + 1, (chart_delta.max // 4) if chart_delta.max > 4 else 1) %}
@@ -129,13 +120,13 @@
         {% for bar in chart_delta.bars %}
         <text x="{{ bar.cx }}" y="{{ G.H - 6 }}" class="chart-label" text-anchor="middle">{{ bar.round }}</text>
         {% for seg in bar.segments %}
-        <rect x="{{ seg.x }}" y="{{ seg.y }}" width="{{ G.bw }}" height="{{ seg.h }}" fill="{{ seg.color }}" rx="2"/>
+        <rect data-series="{{ seg.series }}" x="{{ seg.x }}" y="{{ seg.y }}" width="{{ G.bw }}" height="{{ seg.h }}" fill="{{ seg.color }}" rx="2"/>
         {% endfor %}
         {% endfor %}
       </svg>
       <div class="chart-legend">
-        {% for s in chart_delta.series %}
-        <span class="chart-legend-item"><span class="chart-dot" style="background: {{ s.color }};"></span>{{ s.name }}</span>
+        {% for s in chart.series %}
+        <span class="chart-legend-item" data-series="{{ loop.index0 }}" title="Click to show/hide"><span class="chart-dot" style="background: {{ s.color }};"></span>{{ s.name }}</span>
         {% endfor %}
       </div>
     </div>
@@ -174,5 +165,19 @@
   </div>
   {% endif %}
 </div>
+
+<script>
+// Legend toggle: click a name to show/hide that user's series in both charts
+document.querySelectorAll('.chart-legend-item').forEach(function (item) {
+  item.addEventListener('click', function () {
+    var idx = item.getAttribute('data-series');
+    var off = item.classList.toggle('off');
+    document.querySelectorAll('[data-series="' + idx + '"]').forEach(function (el) {
+      if (el.classList.contains('chart-legend-item')) return;
+      el.classList.toggle('chart-off', off);
+    });
+  });
+});
+</script>
 
 {% endblock %}
