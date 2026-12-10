@@ -286,10 +286,18 @@ def test_points_per_round_y_scale_uses_round_total(app, client):
         html = client.get("/history").data.decode()
         bars = html.split("Points per round")[1].split("Points over the season")[0]
         import re
-        rects = re.findall(r'<rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"', bars)
+        rects = re.findall(r'<rect x="([\d.]+)" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"', bars)
         # every segment must stay inside the plot area (y >= top margin 10)
-        assert all(float(y) >= 10 - 0.01 for y, h in rects), rects
-        assert all(float(y) + float(h) <= 240 - 22 + 0.01 for y, h in rects), rects
+        assert all(float(y) >= 10 - 0.01 for x, y, h in rects), rects
+        assert all(float(y) + float(h) <= 240 - 22 + 0.01 for x, y, h in rects), rects
+        # segments of the SAME bar must stack without overlapping (no hiding)
+        by_x = {}
+        for x, y, h in rects:
+            by_x.setdefault(x, []).append((float(y), float(y) + float(h)))
+        for x, ranges in by_x.items():
+            ranges.sort()
+            for (y1, y2), (y3, y4) in zip(ranges, ranges[1:]):
+                assert y2 <= y3 + 0.01, f"overlapping segments in bar x={x}: {ranges}"
         user_service.delete("big")
         user_service.delete("small")
         archive_service._store.save({"seasons": {}})

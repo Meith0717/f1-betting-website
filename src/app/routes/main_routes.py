@@ -167,6 +167,27 @@ def history():
         # stacked bars: Y scale must fit the max ROUND TOTAL (all users summed),
         # not the max single-user value — otherwise smaller segments overflow
         chart_delta["max"] = max((sum(rt.values()) for rt in round_totals), default=1) or 1
+        # Precompute stacked-bar geometry in Python (Jinja set-inside-loop does
+        # not persist across iterations, so stacking must not happen in the
+        # template): one bar per round, segments bottom-up per user
+        W, H, L, R, T, B = 640, 240, 34, 8, 10, 22
+        n = len(rounds)
+        iw, ih = W - L - R, H - T - B
+        bw = iw / n - 6
+        bars = []
+        for i, rt in enumerate(round_totals):
+            x = L + (i / n) * iw + 3
+            stack_y = T + ih
+            segments = []
+            for s in chart_delta["series"]:
+                v = s["points"][i] if s["points"] and len(s["points"]) > i else 0
+                if v > 0:
+                    seg_h = (v / chart_delta["max"]) * ih
+                    segments.append({"y": round(stack_y - seg_h, 1), "h": round(seg_h, 1), "color": s["color"]})
+                    stack_y -= seg_h
+            bars.append({"x": round(x, 1), "round": rounds[i], "segments": segments})
+        chart_delta["bars"] = bars
+        chart_delta["geom"] = {"W": W, "H": H, "L": L, "R": R, "T": T, "B": B, "bw": round(bw, 1)}
 
     idx = years.index(selected) if selected in years else -1
     prev_year = years[idx + 1] if 0 <= idx < len(years) - 1 else None  # older season
