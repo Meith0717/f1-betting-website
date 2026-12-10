@@ -52,13 +52,37 @@ class TestPasswordResetService:
 
 
 class TestPasswordResetRoutes:
-    def test_forgot_password_generic_response(self, client, fresh_reset_store):
-        user_service.create("fp_user", "pw", email="fp@example.com")
-        r = client.post("/forgot-password", data={"identifier": "fp_user"})
-        assert r.status_code == 302  # generic message, no account probing
-        r = client.post("/forgot-password", data={"identifier": "nobody"})
+    def test_no_self_service_forgot_password_endpoint(self, client):
+        # removed on purpose (attack surface) — users contact an admin instead
+        assert client.get("/forgot-password").status_code == 404
+        assert client.post("/forgot-password", data={"identifier": "x"}).status_code == 404
+
+    def test_admin_send_reset_link_requires_email(self, client, fresh_reset_store):
+        user_service.create("admin_z", "pw", is_admin=True)
+        user_service.create("noemail_user", "pw")  # no email on file
+        with client.session_transaction() as sess:
+            sess["username"] = "admin_z"
+        r = client.post("/admin/users/noemail_user/send-reset-link")
         assert r.status_code == 302
-        user_service.delete("fp_user")
+        assert fresh_reset_store._store.load()["resets"] == {}  # no token created
+        user_service.delete("admin_z")
+        user_service.delete("noemail_user")
+
+    def test_admin_send_reset_link_sends_mail(self, client, fresh_reset_store, monkeypatch):
+        from app.services import mail_service
+        user_service.create("admin_w", "pw", is_admin=True)
+        user_service.create("reset_me", "oldpw", email="me@example.com")
+        sent = []
+        monkeypatch.setattr(mail_service, "is_configured", lambda: True)
+        monkeypatch.setattr(mail_service, "send", lambda to, subject, body, html=None: sent.append(to) or {"success": True})
+        with client.session_transaction() as sess:
+            sess["username"] = "admin_w"
+        r = client.post("/admin/users/reset_me/send-reset-link")
+        assert r.status_code == 302
+        assert sent == ["me@example.com"]
+        assert len(fresh_reset_store._store.load()["resets"]) == 1
+        user_service.delete("admin_w")
+        user_service.delete("reset_me")
 
     def test_reset_password_flow(self, client, fresh_reset_store):
         user_service.create("rp_user", "oldpw", email="rp@example.com")

@@ -43,6 +43,11 @@
             <button type="submit" class="btn btn-warning btn-small" title="Demote from admin">{{ icons.icon('user') }}</button>
           </form>
           {% endif %}
+          <form method="POST" action="{{ url_for('admin.send_reset_link', username=username) }}" class="inline-form"
+                onsubmit="return confirm('Send a password reset link to {{ user_data.email or username }}?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary btn-small" title="Send password reset link by email">{{ icons.icon('key') }}</button>
+          </form>
           <form method="POST" action="{{ url_for('admin.send_test_notification', username=username) }}" class="inline-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-primary btn-small" title="Send test push notification">{{ icons.icon('megaphone') }}</button>

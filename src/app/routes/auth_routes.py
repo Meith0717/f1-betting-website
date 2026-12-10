@@ -1,13 +1,8 @@
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash
 from ..auth_decorators import login_required
-from ..core import config
-from ..core.logger import get_logger
 from ..services.user_service import user_service
 from ..services.invite_service import invite_service
-from ..services.mail_service import mail_service
 from ..services.password_reset_service import password_reset_service
-
-logger = get_logger(__name__)
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -90,58 +85,13 @@ def logout():
     return redirect(url_for("main.index"))
 
 
-@auth_bp.route("/forgot-password", methods=["GET", "POST"])
-def forgot_password():
-    """Request a password reset link by username or account email.
-
-    Always shows the same generic message so the endpoint can't be used to
-    probe which usernames/emails exist.
-    """
-    if request.method == "POST":
-        identifier = request.form.get("identifier", "").strip()
-        username = None
-        if identifier:
-            users = user_service.load_all()
-            if identifier in users:
-                username = identifier
-            else:
-                for name, u in users.items():
-                    if (u.get("email") or "").lower() == identifier.lower():
-                        username = name
-                        break
-
-        if username and mail_service.is_configured():
-            email = user_service.get(username).get("email")
-            if email:
-                from ..services.mail_templates import reset_password_html
-                token = password_reset_service.create(username)
-                base_url = config.public_base_url()
-                link = (f"{base_url}{url_for('auth.reset_password', token=token)}"
-                        if base_url else url_for("auth.reset_password", token=token, _external=True))
-                result = mail_service.send(
-                    email,
-                    "F1 Betting — Password Reset",
-                    "A password reset was requested for your account. "
-                    f"Open this link within 1 hour to choose a new password: {link}\n\n"
-                    "If you did not request this, you can ignore this email.",
-                    html=reset_password_html(link),
-                )
-                if not result["success"]:
-                    logger.error("Password reset mail failed for %s: %s", username, result.get("error"))
-            else:
-                logger.info("Password reset requested for %s but no email on file", username)
-        else:
-            logger.info("Password reset requested for unknown identifier or mail not configured")
-
-        flash("If an account with that username/email exists, a reset link has been sent.", "info")
-        return redirect(url_for("main.index"))
-
-    return render_template("auth/forgot_password.html")
-
-
 @auth_bp.route("/reset-password/<token>", methods=["GET", "POST"])
 def reset_password(token):
-    """Set a new password with a valid single-use reset token."""
+    """Set a new password with a valid single-use reset token.
+
+    Tokens are only created by an admin (send-reset-link button) — users
+    contact an admin to get one, there is no self-service endpoint.
+    """
     payload = password_reset_service.validate(token)
     if not payload:
         flash("This reset link is invalid or has expired", "error")

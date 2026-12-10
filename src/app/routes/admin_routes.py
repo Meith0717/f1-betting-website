@@ -13,7 +13,8 @@ from ..services.bet_service import bet_service
 from ..services.resolution_service import resolution_service
 from ..services.mail_service import mail_service
 from ..services.invite_service import invite_service, INVITE_MAX_AGE
-from ..services.mail_templates import invite_email_html
+from ..services.password_reset_service import password_reset_service
+from ..services.mail_templates import invite_email_html, reset_password_html
 import os
 from datetime import datetime, timedelta
 
@@ -297,6 +298,45 @@ def delete_user(username):
         bet_service.remove_user_bets(username)  # subscriptions/bets die with the user doc
         user_service.delete(username)
         flash(f"User {username} deleted successfully", "success")
+    return redirect(url_for("admin.admin_users"))
+
+
+@admin_bp.route("/users/<username>/send-reset-link", methods=["POST"])
+@admin_required
+def send_reset_link(username):
+    """Mail a single-use password reset link to the user's account email.
+
+    Users have no self-service reset endpoint (contact an admin instead) —
+    this button is the admin's way to send one.
+    """
+    user = _require_user(username)
+    if not user:
+        return redirect(url_for("admin.admin_users"))
+
+    email = user.get("email")
+    if not email:
+        flash(f"{username} has no email address on file — set one first (user can add it in their profile)", "error")
+        return redirect(url_for("admin.admin_users"))
+    if not mail_service.is_configured():
+        flash("Mail server is not configured — set it up under Mail Server first", "error")
+        return redirect(url_for("admin.admin_users"))
+
+    token = password_reset_service.create(username)
+    base_url = config.public_base_url()
+    link = (f"{base_url}{url_for('auth.reset_password', token=token)}"
+            if base_url else url_for("auth.reset_password", token=token, _external=True))
+    result = mail_service.send(
+        email,
+        "F1 Betting — Password Reset",
+        "An admin started a password reset for your account. "
+        f"Open this link within 1 hour to choose a new password: {link}\n\n"
+        "If you did not ask for this, you can ignore this email.",
+        html=reset_password_html(link),
+    )
+    if result["success"]:
+        flash(f"Password reset link sent to {email}", "success")
+    else:
+        flash(f"Failed to send reset link: {result.get('error')}", "error")
     return redirect(url_for("admin.admin_users"))
 
 
