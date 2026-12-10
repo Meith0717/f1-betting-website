@@ -83,20 +83,17 @@ def test_maintenance_job_idles_when_season_over(app):
         bet_service.save_all({"race_bets": {}, "metadata": {}})
 
 
-def test_archive_and_reset_on_new_season(app):
-    """New season: bets are archived under the old year and the store resets."""
+def test_reset_for_new_season(app):
+    """New season: bets are deleted and the store resets to empty."""
     from app.services import bet_service
 
     with app.app_context():
         bet_service.save_all({"race_bets": {}, "metadata": {}})
         bet_service.place_bet("u1", "abu_dhabi_2026", ["ver", "ham", "lec"], "ver")
-        assert bet_service.archive_and_reset("2026") is True
+        assert bet_service.reset_for_new_season() is True
         assert bet_service.load_all()["race_bets"] == {}
-        assert bet_service.list_archived_seasons() == ["2026"]
-        # archive holds the old doc; nothing to archive anymore
-        assert bet_service.archive_and_reset("2026") is False
-        bet_service.save_all({"race_bets": {}, "metadata": {}})
-        bet_service._archive_store.save({})
+        # nothing left to delete
+        assert bet_service.reset_for_new_season() is False
 
 
 def test_close_expired_with_empty_bets_store(app):
@@ -111,23 +108,15 @@ def test_close_expired_with_empty_bets_store(app):
         race_data_manager.save_races({"races": []})
 
 
-def test_archive_never_overwrites_existing_season(app):
-    """Regression: a second archive_and_reset for the same year must NOT
-    overwrite the real archived data with freshly created empty pools."""
+def test_reset_for_new_season_deletes_everything(app):
+    """Rollover deletes the whole bets doc — including any stale empty pools."""
     from app.services import bet_service
 
     with app.app_context():
-        bet_service.save_all({"race_bets": {}, "metadata": {}})
-        bet_service.place_bet("u1", "abu_dhabi_2026", ["ver", "ham", "lec"], "ver")
-        assert bet_service.archive_and_reset("2026") is True
-        # simulate maintenance creating empty pools, then archiving again
         bet_service.save_all({"race_bets": {"x_2026:Race": {"status": "closed", "user_bets": {}}}, "metadata": {}})
-        assert bet_service.archive_and_reset("2026") is False
-        arch = bet_service._archive_store.load()["2026"]
-        assert "abu_dhabi_2026:Race" in arch["race_bets"]  # original data intact
-        assert "x_2026:Race" not in arch["race_bets"]
-        bet_service.save_all({"race_bets": {}, "metadata": {}})
-        bet_service._archive_store.save({})
+        bet_service.place_bet("u1", "abu_dhabi_2026", ["ver", "ham", "lec"], "ver")
+        assert bet_service.reset_for_new_season() is True
+        assert bet_service.load_all()["race_bets"] == {}
 
 
 def test_no_empty_pools_created_at_season_end(app):

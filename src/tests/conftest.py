@@ -27,7 +27,6 @@ def isolated_data_files(tmp_path_factory):
 
     db = Database(str(tmp_path_factory.mktemp("test_data") / "test.db"))
     bet_service._store = SqliteStore("bets", default={"race_bets": {}, "metadata": {}}, db=db)
-    bet_service._archive_store = SqliteStore("archive", default={}, db=db)
     user_service._store = SqliteStore("users", default={"users": {}}, db=db)
     push_manager._store = SqliteStore("users", default={"users": {}}, db=db)  # shares the users store
     invite_service._store = SqliteStore("invites", default={"invites": {}}, db=db)

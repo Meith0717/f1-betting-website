@@ -303,17 +303,16 @@ def recalculate_points():
     return redirect(url_for("main.leaderboard"))
 
 
-@admin_bp.route("/archive-season", methods=["POST"])
+@admin_bp.route("/reset-season", methods=["POST"])
 @admin_required
-def archive_season():
-    """Manually archive the current season's bets and reset the bets store
+def reset_season():
+    """Manually delete all bets and start a fresh season at 0 points
     (normally done automatically by the weekly refresh when a new season
     is detected)."""
-    year = race_data_manager.get_season_year() or "unknown"
-    if bet_service.archive_and_reset(year):
-        flash(f"Season {year} archived and bets reset — new season starts at 0", "success")
+    if bet_service.reset_for_new_season():
+        flash("All bets deleted — new season starts at 0 points", "success")
     else:
-        flash("No bets to archive", "info")
+        flash("No bets to delete", "info")
     return redirect(url_for("admin.admin_races"))
 
 

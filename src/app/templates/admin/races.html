@@ -33,9 +33,9 @@
         <form method="POST" action="{{ url_for('admin.update_drivers') }}" class="action-form">
           <button type="submit" class="btn btn-primary btn-block">{{ icons.icon('driver') }} Update Drivers</button>
         </form>
-        <form method="POST" action="{{ url_for('admin.archive_season') }}" class="action-form"
-              onsubmit="return confirm('Archive the current season\'s bets and reset them? This starts a fresh season at 0 points.');">
-          <button type="submit" class="btn btn-secondary btn-block">{{ icons.icon('flag') }} Archive season &amp; reset bets</button>
+        <form method="POST" action="{{ url_for('admin.reset_season') }}" class="action-form"
+              onsubmit="return confirm('Delete ALL bets? This starts a fresh season at 0 points and cannot be undone.');">
+          <button type="submit" class="btn btn-secondary btn-block">{{ icons.icon('flag') }} Reset bets (new season)</button>
         </form>
       </div>
     </div>
