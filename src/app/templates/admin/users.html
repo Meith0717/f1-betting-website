@@ -107,6 +107,11 @@
   <div class="card admin-section mt-4">
     <div class="card-header">
       <h2 class="card-title">{{ icons.icon('key') }} Active Links <span class="sessions-count">{{ links|length }}</span></h2>
+      <form method="POST" action="{{ url_for('admin.purge_links') }}" class="inline-form" style="margin-left: auto;"
+            onsubmit="return confirm('Purge ALL links (invites + resets)? Every generated link stops working immediately.');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-danger btn-small" title="Purge all links">{{ icons.icon('trash') }}</button>
+      </form>
     </div>
     <div class="card-content">
       {% if links %}

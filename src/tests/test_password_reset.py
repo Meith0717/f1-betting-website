@@ -15,9 +15,9 @@ from app.services import invite_service, password_reset_service, user_service
 @pytest.fixture()
 def fresh_reset_store():
     tmp = tempfile.mkdtemp()
-    password_reset_service._store = SqliteStore(
-        "links", default={"links": {}}, db=Database(os.path.join(tmp, "test.db"))
-    )
+    store = SqliteStore("links", default={"links": {}}, db=Database(os.path.join(tmp, "test.db")))
+    password_reset_service._store = store
+    invite_service._store = store  # both link services share the one store
     yield password_reset_service
 
 
@@ -167,3 +167,19 @@ class TestInviteManagement:
         assert b"Reset" in r.data  # reset still open
         user_service.delete("admin_v")
         user_service.delete("target")
+
+    def test_purge_links_empties_store(self, client, fresh_reset_store):
+        from app.services.link_service import purge_all_links
+        user_service.create("admin_p", "pw", is_admin=True)
+        invite_service.create("x@y.z")
+        fresh_reset_store.create("admin_p")
+        assert len(fresh_reset_store._store.load()["links"]) == 2
+        with client.session_transaction() as sess:
+            sess["username"] = "admin_p"
+        r = client.post("/admin/links/purge")
+        assert r.status_code == 302
+        assert fresh_reset_store._store.load()["links"] == {}
+        assert purge_all_links() == 0  # already empty
+        r = client.get("/admin/users")
+        assert b"No open links" in r.data
+        user_service.delete("admin_p")

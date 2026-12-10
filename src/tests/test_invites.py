@@ -20,10 +20,11 @@ invite_module = sys.modules["app.services.invite_service"]
 @pytest.fixture()
 def fresh_invite_store():
     """Redirect the link store to a temp SQLite DB for each test."""
+    from app.services import password_reset_service
     tmp = tempfile.mkdtemp()
-    invite_service._store = SqliteStore(
-        "links", default={"links": {}}, db=Database(os.path.join(tmp, "test.db"))
-    )
+    store = SqliteStore("links", default={"links": {}}, db=Database(os.path.join(tmp, "test.db")))
+    invite_service._store = store
+    password_reset_service._store = store  # both link services share the one store
     yield invite_service
 
 

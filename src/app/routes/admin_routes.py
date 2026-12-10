@@ -173,6 +173,16 @@ def admin_users():
     )
 
 
+@admin_bp.route("/links/purge", methods=["POST"])
+@admin_required
+def purge_links():
+    """Purge the whole links table (all open/used invite + reset links)."""
+    from ..services.link_service import purge_all_links
+    count = purge_all_links(invite_service._store)  # purge the shared links store
+    flash(f"Purged {count} link(s) — all generated links are now invalid", "success" if count else "info")
+    return redirect(url_for("admin.admin_users"))
+
+
 @admin_bp.route("/system")
 @admin_required
 def admin_system():

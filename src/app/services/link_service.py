@@ -121,6 +121,17 @@ class LinkService:
         return dict(sorted(links.items(), key=lambda kv: created(kv[1]), reverse=True))
 
 
+def purge_all_links(store: SqliteStore = None) -> int:
+    """Delete the whole 'links' document (admin purge). Returns links removed."""
+    store = store or SqliteStore("links", default={"links": {}})
+    with store_lock():
+        count = len(store.load().get("links", {}))
+        store.save({"links": {}})
+    if count:
+        logger.info("Purged %d link entries", count)
+    return count
+
+
 def migrate_link_stores(db: Database = None) -> int:
     """One-time merge of the legacy 'invites' / 'password_resets' stores into
     the unified 'links' store. Returns the number of links migrated."""
