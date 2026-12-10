@@ -47,7 +47,6 @@ class PasswordResetService:
             data = self._store.load()
             data["resets"][self._hash(token)] = {
                 "username": username,
-                "token": token,  # kept so the admin can copy the link from Active Links
                 "created_at": payload["created_at"],
                 "used": False,
             }

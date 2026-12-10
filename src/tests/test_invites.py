@@ -60,14 +60,10 @@ class TestInviteService:
         )
         assert fresh_invite_store.validate(forged) is None
 
-    def test_token_stored_for_admin_copy_hash_for_single_use(self, fresh_invite_store):
-        # The raw token is stored so the admin can copy the link from Active
-        # Links; the sha256 hash remains the single-use tracking key.
+    def test_raw_token_not_stored(self, fresh_invite_store):
         token = fresh_invite_store.create("a@b.c")
         data = fresh_invite_store._store.load()
-        import hashlib
-        assert hashlib.sha256(token.encode()).hexdigest() in data["invites"]
-        assert data["invites"][hashlib.sha256(token.encode()).hexdigest()]["token"] == token
+        assert token not in str(data)
         assert len(data["invites"]) == 1
 
     def test_prune_drops_expired_entries(self, fresh_invite_store):
@@ -112,15 +108,14 @@ class TestInviteRoutes:
         assert "x" not in user_service.load_all()
 
     def test_full_invite_flow(self, admin_client, fresh_invite_store):
-        import re
         r = admin_client.post("/admin/invites/new", data={"email": ""}, follow_redirects=False)
         assert r.status_code == 302
-        # the link is no longer in the redirect — it is copyable from Active Links
-        assert "invite=" not in r.headers["Location"]
-        page = admin_client.get("/admin/users").get_data(as_text=True)
-        m = re.search(r'data-link="[^"]*/invite/([A-Za-z0-9_\-.]+)"', page)
-        assert m, "invite link not copyable from Active Links card"
-        token = m.group(1)
+        from urllib.parse import unquote, urlparse, parse_qs
+        link = unquote(parse_qs(urlparse(r.headers["Location"]).query)["invite"][0])
+        token = link.rstrip("/").rsplit("/invite/", 1)[-1]
+        # the generated link is displayed in the top card of /admin/users
+        page = admin_client.get(r.headers["Location"].replace("http://localhost", "")).get_data(as_text=True)
+        assert "New invite link" in page and token in page
 
         anon = admin_client.application.test_client()
         r = anon.get(f"/register?invite={token}")

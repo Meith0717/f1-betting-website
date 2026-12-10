@@ -130,13 +130,8 @@ def admin_users():
     from ..timezone_utils import timezone_utils
 
     now = timezone_utils.utc_now()
-    base_url = config.public_base_url()
 
-    def _full_url(endpoint, token):
-        path = url_for(endpoint, token=token)
-        return f"{base_url}{path}" if base_url else url_for(endpoint, token=token, _external=True)
-
-    def _link_entries(store_items, max_age, kind, label_of, endpoint):
+    def _link_entries(store_items, max_age, kind, label_of):
         """Active (unused, unexpired) links as display dicts, newest first."""
         out = []
         for token_hash, entry in store_items.items():
@@ -149,11 +144,9 @@ def admin_users():
             expires = created + timedelta(seconds=max_age)
             if entry.get("used") or expires <= now:
                 continue  # only open, unused links are listed
-            token = entry.get("token")
             out.append({
                 "kind": kind,
                 "label": label_of(entry),
-                "url": _full_url(endpoint, token) if token else "",
                 "created": created.strftime("%d.%m.%Y %H:%M"),
                 "status": f"expires {_relative(expires - now)}",
                 "_created_dt": created,
@@ -162,9 +155,9 @@ def admin_users():
 
     links = (
         _link_entries(invite_service.list_invites(), INVITE_MAX_AGE, "invite",
-                      lambda e: e.get("email") or "no email", "auth.invite")
+                      lambda e: e.get("email") or "no email")
         + _link_entries(password_reset_service.list_resets(), RESET_MAX_AGE, "reset",
-                        lambda e: e.get("username") or "?", "auth.reset_password")
+                        lambda e: e.get("username") or "?")
     )
     links.sort(key=lambda l: l["_created_dt"], reverse=True)
     for l in links:
@@ -174,6 +167,8 @@ def admin_users():
         "admin/users.html",
         users=user_service.load_all(),
         sorted_users=user_service.get_leaderboard(),
+        invite_link=request.args.get("invite", ""),
+        reset_link=request.args.get("reset_link", ""),
         links=links,
     )
 
@@ -256,8 +251,8 @@ def create_invite():
         else:
             flash(f"Invite created, but email failed: {result['error']}", "error")
     else:
-        flash("Invite link created — copy it from Active Links below", "success")
-    return redirect(url_for("admin.admin_users"))
+        flash("Invite link created", "success")
+    return redirect(url_for("admin.admin_users", invite=link))
 
 
 @admin_bp.route("/users/<username>/promote", methods=["POST"])
@@ -338,12 +333,12 @@ def send_reset_link(username):
             return redirect(url_for("admin.admin_users"))
         flash(f"Failed to send reset link: {result.get('error')}", "error")
     elif not email:
-        flash(f"{username} has no email on file — copy the reset link from Active Links below", "info")
+        flash(f"{username} has no email on file — copy the link below and hand it to them", "info")
     else:
-        flash("Mail server not configured — copy the reset link from Active Links below", "info")
+        flash("Mail server is not configured — copy the link below and hand it to the user", "info")
 
-    # No (working) mail channel: the link is copyable from the Active Links card
-    return redirect(url_for("admin.admin_users"))
+    # No (working) mail channel: show the link in the top card for manual delivery
+    return redirect(url_for("admin.admin_users", reset_link=link))
 
 
 @admin_bp.route("/users/<username>/send-test-notification", methods=["POST"])

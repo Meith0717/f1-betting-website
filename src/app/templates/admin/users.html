@@ -8,6 +8,23 @@
   {% set icon = 'user' %}
   {% include '_page_header.html' %}
 
+  <!-- Newly generated link (only shown right after creation) -->
+  {% if invite_link or reset_link %}
+  <div class="card admin-section">
+    <div class="card-header">
+      <h2 class="card-title">{{ icons.icon('key') }} New {{ 'invite' if invite_link else 'password reset' }} link</h2>
+    </div>
+    <div class="card-content">
+      <p class="text-small text-muted">
+        Valid {{ '24 hours' if invite_link else '1 hour' }}, single-use — copy it and hand it over.
+      </p>
+      <div class="form-group">
+        <input type="text" class="form-control mobile-input" value="{{ invite_link or reset_link }}" readonly onclick="this.select()" />
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
   <div class="card admin-section">
     <div class="card-header">
       <h2 class="card-title">{{ icons.icon('user') }} Users</h2>
@@ -108,46 +125,14 @@
             <span>{{ icons.icon('clock') }} created {{ link.created }}</span>
             <span>{{ icons.icon('flag') }} {{ link.status }}</span>
           </div>
-          <div class="action-cell user-actions">
-            <button type="button" class="btn btn-secondary btn-small copy-link-btn" data-link="{{ link.url }}"
-                    title="Copy {{ link.kind }} link" {% if not link.url %}disabled{% endif %}>{{ icons.icon('copy') }}</button>
-          </div>
         </div>
         {% endfor %}
       </div>
       {% else %}
-      <p class="text-muted text-small">No open links — create an invite above or send a reset link from a user card.</p>
+      <p class="text-muted text-small">No open links — create an invite below or send a reset link from a user card.</p>
       {% endif %}
     </div>
   </div>
 </div>
-
-<script>
-document.querySelectorAll('.copy-link-btn').forEach(function (btn) {
-  btn.addEventListener('click', function () {
-    var link = btn.dataset.link;
-    if (!link) return;
-    var done = function () {
-      var old = btn.innerHTML;
-      btn.innerHTML = '{{ icons.icon("check") }}';
-      setTimeout(function () { btn.innerHTML = old; }, 1200);
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(link).then(done, function () { fallback(); });
-    } else {
-      fallback();
-    }
-    function fallback() {
-      var ta = document.createElement('textarea');
-      ta.value = link;
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); } catch (e) {}
-      ta.remove();
-      done();
-    }
-  });
-});
-</script>
 
 {% endblock %}
