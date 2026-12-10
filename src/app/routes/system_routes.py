@@ -10,6 +10,7 @@ import platform
 import importlib.metadata
 from flask import Blueprint, jsonify, send_from_directory
 
+from ..auth_decorators import admin_required
 from ..core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -27,6 +28,7 @@ def serve_service_worker():
 
 
 @system_bp.route("/_debug")
+@admin_required
 def debug_info():
     """Debug endpoint showing application state."""
     from flask import current_app

@@ -48,6 +48,10 @@ def save_subscription():
     if not all([endpoint, p256dh, auth]):
         return jsonify({"success": False, "error": "Missing required fields"}), 400
 
+    # Endpoint must be an HTTPS URL (Web Push spec requirement)
+    if not endpoint.startswith("https://"):
+        return jsonify({"success": False, "error": "Endpoint must be an HTTPS URL"}), 400
+
     if push_manager.add_subscription(username, endpoint, p256dh, auth):
         return jsonify({"success": True, "message": "Subscription saved", "endpoint": endpoint}), 200
     return jsonify({"success": False, "error": "Failed to save"}), 500
