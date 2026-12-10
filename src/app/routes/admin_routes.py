@@ -12,7 +12,7 @@ from ..services.user_service import user_service
 from ..services.bet_service import bet_service
 from ..services.resolution_service import resolution_service
 from ..services.mail_service import mail_service
-from ..services.invite_service import invite_service
+from ..services.invite_service import invite_service, INVITE_MAX_AGE
 from ..services.mail_templates import invite_email_html
 import os
 from datetime import datetime, timedelta
@@ -126,12 +126,50 @@ def admin_races():
 @admin_required
 def admin_users():
     """Admin sub-page: user management & security."""
+    from ..timezone_utils import timezone_utils
+
+    now = timezone_utils.utc_now()
+    invites = []
+    for token_hash, entry in invite_service.list_invites().items():
+        try:
+            created = datetime.fromisoformat(entry.get("created_at", ""))
+            if created.tzinfo is None:
+                created = created.replace(tzinfo=now.tzinfo)
+        except (ValueError, TypeError):
+            created = now
+        expires = created + timedelta(seconds=INVITE_MAX_AGE)
+        used = bool(entry.get("used"))
+        if used:
+            status = "used"
+        elif expires <= now:
+            status = "expired"
+        else:
+            status = f"expires {_relative(expires - now)}"
+        invites.append({
+            "hash": token_hash,
+            "email": entry.get("email") or "",
+            "created": created.strftime("%d.%m.%Y %H:%M"),
+            "status": status,
+        })
+
     return render_template(
         "admin/users.html",
         users=user_service.load_all(),
         sorted_users=user_service.get_leaderboard(),
         invite_link=request.args.get("invite", ""),
+        invites=invites,
     )
+
+
+@admin_bp.route("/invites/delete", methods=["POST"])
+@admin_required
+def delete_invite():
+    """Manually delete (revoke) an invite link by its token hash."""
+    if invite_service.delete_by_hash(request.form.get("token_hash", "")):
+        flash("Invite link deleted", "success")
+    else:
+        flash("Invite link not found", "error")
+    return redirect(url_for("admin.admin_users"))
 
 
 @admin_bp.route("/system")

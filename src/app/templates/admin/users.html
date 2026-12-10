@@ -86,6 +86,49 @@
       {% endif %}
     </div>
   </div>
+
+  <!-- Invite Links -->
+  <div class="card admin-section mt-4">
+    <div class="card-header">
+      <h2 class="card-title">{{ icons.icon('key') }} Invite Links <span class="sessions-count">{{ invites|length }}</span></h2>
+    </div>
+    <div class="card-content">
+      {% if invites %}
+      <div class="mobile-race-list">
+        {% for inv in invites %}
+        <div class="mobile-race-card user-card">
+          <div class="mobile-race-header user-header">
+            <span class="username">{{ inv.email or 'no email' }}</span>
+            {% if inv.status == 'used' %}
+            <span class="regular-badge">{{ icons.icon('check') }} Used</span>
+            {% elif inv.status == 'expired' %}
+            <span class="regular-badge">{{ icons.icon('clock') }} Expired</span>
+            {% else %}
+            <span class="admin-badge">{{ icons.icon('check') }} Active</span>
+            {% endif %}
+          </div>
+          <div class="race-meta-line">
+            <span>{{ icons.icon('clock') }} created {{ inv.created }}</span>
+            {% if inv.status not in ('used', 'expired') %}
+            <span>{{ icons.icon('flag') }} {{ inv.status }}</span>
+            {% endif %}
+          </div>
+          <div class="action-cell user-actions">
+            <form method="POST" action="{{ url_for('admin.delete_invite') }}" class="inline-form user-action-delete"
+                  onsubmit="return confirm('Delete this invite link? It can no longer be used.');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="token_hash" value="{{ inv.hash }}">
+              <button type="submit" class="btn btn-danger btn-small" title="Delete invite link">{{ icons.icon('trash') }}</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-muted text-small">No invite links — create one above.</p>
+      {% endif %}
+    </div>
+  </div>
 </div>
 
 {% endblock %}

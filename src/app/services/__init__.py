@@ -4,6 +4,7 @@ from .resolution_service import ResolutionService, resolution_service
 from .notification_service import NotificationService, notification_service
 from .mail_service import MailService, mail_service
 from .invite_service import InviteService, invite_service
+from .password_reset_service import PasswordResetService, password_reset_service
 from .view_models import build_betting_dashboard, build_overview_context, race_summary
 
 __all__ = [
@@ -19,6 +20,8 @@ __all__ = [
     "mail_service",
     "InviteService",
     "invite_service",
+    "PasswordResetService",
+    "password_reset_service",
     "build_betting_dashboard",
     "build_overview_context",
     "race_summary",

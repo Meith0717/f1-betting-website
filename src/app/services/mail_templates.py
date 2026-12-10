@@ -22,3 +22,7 @@ def test_email_html(receiver: str = "") -> str:
 
 def invite_email_html(link: str) -> str:
     return render("mail/invite_email.html", link=link)
+
+
+def reset_password_html(link: str) -> str:
+    return render("mail/reset_password.html", link=link)
