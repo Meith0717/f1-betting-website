@@ -116,11 +116,21 @@ def admin_dashboard():
 @admin_bp.route("/races")
 @admin_required
 def admin_races():
-    """Admin sub-page: race data management + cancel/reactivate."""
+    """Admin sub-page: race data management + cancel/reactivate + season switch."""
+    from ..services.archive_service import archive_service
+    from ..services.view_models import season_view_state
+    year = race_data_manager.get_season_year()
+    archived = bool(year and archive_service.has_season(year)) or (year is None and bool(archive_service.get_season_years()))
+    next_race = race_data_manager.get_next_race()
     return render_template(
         "admin/races.html",
         races=race_data_manager.get_all_races(),
         canceled_race_ids=race_data_manager.get_canceled_race_ids(),
+        season_state=season_view_state(race_data_manager, archive_service),
+        season_year=year,
+        next_race=next_race,
+        can_close=next_race is None and not archived,
+        can_open=bool(archive_service.get_season_years()) and not archived,
     )
 
 
@@ -387,15 +397,40 @@ def recalculate_points():
     return redirect(url_for("main.leaderboard"))
 
 
-@admin_bp.route("/reset-season", methods=["POST"])
+@admin_bp.route("/season/close", methods=["POST"])
 @admin_required
-def reset_season():
-    """Manually purge all season data: delete every bet and clear the
-    calendar/drivers (normally the calendar is re-pulled automatically by
-    the weekly refresh when a new season is detected)."""
-    cleared = bet_service.reset_for_new_season()
-    race_data_manager.clear_schedule()  # calendar/drivers are re-pulled by the weekly refresh
-    flash("Season archived (see History) and bets deleted, calendar cleared — new season starts at 0 points" if cleared else "No bets to delete", "success" if cleared else "info")
+def close_season():
+    """Close the current season: archive all bets under the current season
+    year and delete them (visible in History). Only possible when the season
+    is over (no upcoming race) and not archived yet. The calendar is NOT
+    cleared — the weekly refresh re-pulls it."""
+    from ..services.archive_service import archive_service
+    year = race_data_manager.get_season_year()
+    next_race = race_data_manager.get_next_race()
+    if next_race:
+        flash(f"Cannot close: {next_race.get('name')} is still upcoming — wait until the season is over.", "error")
+    elif year and archive_service.has_season(year):
+        flash(f"Season {year} is already archived.", "info")
+    elif bet_service.reset_for_new_season():
+        flash(f"Season {year} archived (see History) and bets deleted — the season is closed. Open the next season once new calendar data arrives.", "success")
+    else:
+        flash("No bets to archive — season closed.", "info")
+    return redirect(url_for("admin.admin_races"))
+
+
+@admin_bp.route("/season/open", methods=["POST"])
+@admin_required
+def open_season():
+    """Open a new season: pull the calendar and check whether it is a new
+    season (year not archived). Without new data the current season stays
+    as it is."""
+    from ..services.archive_service import archive_service
+    race_data_manager.update_races_from_api()
+    year = race_data_manager.get_season_year()
+    if year and not archive_service.has_season(year):
+        flash(f"Season {year} is open — new calendar data found, betting starts at 0 points.", "success")
+    else:
+        flash(f"No new season data — the calendar still shows season {year or '—'}. Try again after the next race weekend.", "info")
     return redirect(url_for("admin.admin_races"))
 
 
