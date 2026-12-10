@@ -44,7 +44,7 @@
           </form>
           {% endif %}
           <form method="POST" action="{{ url_for('admin.send_reset_link', username=username) }}" class="inline-form"
-                onsubmit="return confirm('Send a password reset link to {{ user_data.email or username }}?');">
+                onsubmit="return confirm('Create a password reset link for {{ username }} — mail it or copy it?');">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-secondary btn-small" title="Send password reset link by email">{{ icons.icon('key') }}</button>
           </form>
@@ -87,6 +87,12 @@
       <div class="form-group mt-4">
         <label for="invite_link" class="form-label">New invite link</label>
         <input type="text" id="invite_link" class="form-control mobile-input" value="{{ invite_link }}" readonly onclick="this.select()" />
+      </div>
+      {% endif %}
+      {% if reset_link %}
+      <div class="form-group mt-4">
+        <label for="reset_link" class="form-label">Password reset link (valid 1h, single-use) — copy and hand to the user</label>
+        <input type="text" id="reset_link" class="form-control mobile-input" value="{{ reset_link }}" readonly onclick="this.select()" />
       </div>
       {% endif %}
     </div>

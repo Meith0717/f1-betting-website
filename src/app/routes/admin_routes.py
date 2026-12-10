@@ -158,6 +158,7 @@ def admin_users():
         users=user_service.load_all(),
         sorted_users=user_service.get_leaderboard(),
         invite_link=request.args.get("invite", ""),
+        reset_link=request.args.get("reset_link", ""),
         invites=invites,
     )
 
@@ -313,31 +314,32 @@ def send_reset_link(username):
     if not user:
         return redirect(url_for("admin.admin_users"))
 
-    email = user.get("email")
-    if not email:
-        flash(f"{username} has no email address on file — set one first (user can add it in their profile)", "error")
-        return redirect(url_for("admin.admin_users"))
-    if not mail_service.is_configured():
-        flash("Mail server is not configured — set it up under Mail Server first", "error")
-        return redirect(url_for("admin.admin_users"))
-
     token = password_reset_service.create(username)
     base_url = config.public_base_url()
     link = (f"{base_url}{url_for('auth.reset_password', token=token)}"
             if base_url else url_for("auth.reset_password", token=token, _external=True))
-    result = mail_service.send(
-        email,
-        "F1 Betting — Password Reset",
-        "An admin started a password reset for your account. "
-        f"Open this link within 1 hour to choose a new password: {link}\n\n"
-        "If you did not ask for this, you can ignore this email.",
-        html=reset_password_html(link),
-    )
-    if result["success"]:
-        flash(f"Password reset link sent to {email}", "success")
-    else:
+
+    email = user.get("email")
+    if email and mail_service.is_configured():
+        result = mail_service.send(
+            email,
+            "F1 Betting — Password Reset",
+            "An admin started a password reset for your account. "
+            f"Open this link within 1 hour to choose a new password: {link}\n\n"
+            "If you did not ask for this, you can ignore this email.",
+            html=reset_password_html(link),
+        )
+        if result["success"]:
+            flash(f"Password reset link sent to {email}", "success")
+            return redirect(url_for("admin.admin_users"))
         flash(f"Failed to send reset link: {result.get('error')}", "error")
-    return redirect(url_for("admin.admin_users"))
+    elif not email:
+        flash(f"{username} has no email on file — copy the link below and hand it to them", "info")
+    else:
+        flash("Mail server is not configured — copy the link below and hand it to the user", "info")
+
+    # No (working) mail channel: show the link to the admin for manual delivery
+    return redirect(url_for("admin.admin_users", reset_link=link))
 
 
 @admin_bp.route("/users/<username>/send-test-notification", methods=["POST"])
