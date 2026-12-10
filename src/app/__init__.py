@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, request, abort
 import os
 from datetime import timedelta
 
@@ -11,6 +11,11 @@ def create_app():
     app.config["SECRET_KEY"] = config.secret_key()
     # "Remember me" sessions live 30 days instead of browser-session only
     app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
+    # Session cookie hardening — Secure only when behind HTTPS (prod), SameSite=Lax
+    # blocks cross-site POSTs from sending the cookie, HttpOnly keeps it from JS
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    app.config["SESSION_COOKIE_SECURE"] = bool(config.public_base_url() and config.public_base_url().startswith("https://"))
     # Cache-busting version for static assets — max mtime of css/js files,
     # so browsers refetch whenever any stylesheet or script changes
     static_dir = os.path.join(app.root_path, "static")
@@ -45,6 +50,22 @@ def create_app():
     app.register_blueprint(betting_bp)
     app.register_blueprint(notifications_bp)
     app.register_blueprint(system_bp)
+
+    # CSRF protection — validate token on every state-changing request
+    from .core.csrf import generate_csrf_token, validate_csrf
+
+    @app.before_request
+    def csrf_protect():
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            if not app.config.get("WTF_CSRF_ENABLED", True):
+                return  # tests disable CSRF via WTF_CSRF_ENABLED=False
+            # Token from form field (HTML forms) or header (fetch/JSON calls)
+            submitted = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token", "")
+            if not validate_csrf(submitted):
+                abort(400, "CSRF token missing or invalid")
+
+    # Make csrf_token() available in all templates
+    app.jinja_env.globals["csrf_token"] = generate_csrf_token
 
     # Custom Jinja filters
     @app.template_filter("date_fmt")

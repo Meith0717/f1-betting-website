@@ -17,13 +17,16 @@
     <div class="card-content">
       <div class="mobile-admin-actions">
         <form method="POST" action="{{ url_for('admin.update_races') }}" class="action-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="btn btn-primary btn-block">{{ icons.icon('calendar') }} Update Races</button>
         </form>
         <form method="POST" action="{{ url_for('admin.update_drivers') }}" class="action-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="btn btn-primary btn-block">{{ icons.icon('driver') }} Update Drivers</button>
         </form>
         <form method="POST" action="{{ url_for('admin.reset_season') }}" class="action-form"
               onsubmit="return confirm('Delete ALL bets? This starts a fresh season at 0 points and cannot be undone.');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="btn btn-secondary btn-block">{{ icons.icon('flag') }} Reset bets (new season)</button>
         </form>
       </div>
@@ -37,6 +40,7 @@
     </div>
     <div class="card-content">
       <form method="POST" action="{{ url_for('admin.cancel_race') }}" class="cancel-form mb-16">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group">
           <select name="race_id" class="form-control" required>
             <option value="" disabled selected>Select race to cancel...</option>
@@ -66,6 +70,7 @@
           </div>
           <div class="race-actions mt-2">
             <form method="POST" action="{{ url_for('admin.uncancel_race') }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="race_id" value="{{ race.id }}" />
               <button type="submit" class="btn btn-success btn-small">{{ icons.icon('check') }} Reactivate</button>
             </form>

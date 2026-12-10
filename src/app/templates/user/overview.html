@@ -151,6 +151,7 @@
         <div class="bet-actions">
           <a href="{{ url_for('betting.edit_bet', race_id=bet.race_id) }}" class="btn btn-secondary btn-small">{{ icons.icon('edit') }} Edit</a>
           <form method="POST" action="{{ url_for('betting.cancel_bet', race_id=bet.race_id) }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-danger btn-small" onclick="return confirm('Delete this bet?');">{{ icons.icon('trash') }} Delete</button>
           </form>
         </div>

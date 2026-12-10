@@ -15,6 +15,24 @@ let keyLoaded = false;
 let keyPromise = null;
 
 /**
+ * Read the CSRF token from the <meta name="csrf-token"> tag in base.html.
+ * @returns {string} The CSRF token, or empty string if not found.
+ */
+function getCsrfToken() {
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  return meta ? meta.content : '';
+}
+
+/**
+ * Build headers for a POST fetch call, including CSRF token.
+ * @param {Object} extra - Additional headers to merge.
+ * @returns {Object} Headers object.
+ */
+function postHeaders(extra) {
+  return Object.assign({ 'X-CSRF-Token': getCsrfToken() }, extra || {});
+}
+
+/**
  * Wait for VAPID key to be loaded
  * @returns {Promise<void>}
  */
@@ -202,21 +220,8 @@ async function unsubscribeFromPush(subscription) {
  * @returns {Promise<Response>} The fetch response
  */
 async function saveSubscriptionToServer(subscription, username) {
-  // Extract subscription details
-  const subscriptionData = {
-    endpoint: subscription.endpoint,
-    keys: {
-      p256dh: subscription.options.applicationServerKey 
-        ? btoa(String.fromCharCode.apply(null, subscription.options.applicationServerKey))
-        : subscription.toJSON().keys.p256dh,
-      auth: subscription.toJSON().keys.auth
-    }
-  };
-  
-  // For some browsers, we need to get the keys differently
   const jsonSubscription = subscription.toJSON();
-  const keys = jsonSubscription.keys || subscriptionData.keys;
-  
+
   const payload = {
     username: username,
     subscription: jsonSubscription
@@ -225,10 +230,10 @@ async function saveSubscriptionToServer(subscription, username) {
   try {
     const response = await fetch('/api/save-subscription', {
       method: 'POST',
-      headers: {
+      headers: postHeaders({
         'Content-Type': 'application/json',
         'Content-Length': JSON.stringify(payload).length.toString()
-      },
+      }),
       body: JSON.stringify(payload)
     });
     
@@ -448,9 +453,9 @@ async function removeAllSubscriptionsFromServer(username) {
   try {
     const response = await fetch('/api/remove-all-subscriptions', {
       method: 'POST',
-      headers: {
+      headers: postHeaders({
         'Content-Type': 'application/json'
-      },
+      }),
       body: JSON.stringify({
         username: username
       })

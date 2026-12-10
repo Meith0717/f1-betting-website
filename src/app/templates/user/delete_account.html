@@ -38,6 +38,7 @@
       {% endif %}
 
       <form method="POST" action="{{ url_for('main.delete_account') }}" onsubmit="return confirm('Really delete your account permanently? This cannot be undone.');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group">
           <label for="delete_password">Confirm with your password</label>
           <input type="password" id="delete_password" name="password" required class="form-control"

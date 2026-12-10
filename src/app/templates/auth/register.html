@@ -21,6 +21,7 @@
     </p>
     {% else %}
     <form method="POST" action="{{ url_for('auth.register') }}" class="auth-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       {% if invite_token %}
       <input type="hidden" name="invite" value="{{ invite_token }}" />
       {% endif %}
