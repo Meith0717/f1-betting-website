@@ -287,14 +287,16 @@ class EventManager:
         from .services.resolution_service import resolution_service
 
         logger.info("Running weekly refresh")
-        was_season_over = race_data_manager.is_season_over()
-        if race_data_manager.update_races_from_api():
-            logger.info("Race schedule refreshed from F1 API")
-            if was_season_over and not race_data_manager.is_season_over():
-                # New season detected — the switch itself is MANUAL: the admin
-                # closes the old season (archive + reset bets) via 'Close Season'
-                # once they have reviewed the scores.
-                logger.info("New season detected — upcoming races found, maintenance job resumes scheduling (close the old season manually)")
+        # One season-switch action, also available as a button on /admin/:
+        # archive the finished season (immutable), then pull new calendar data.
+        # Safe to automate — the archive preserves everything for review.
+        from .services import bet_service
+        result = bet_service.switch_season()
+        if result == "opened":
+            logger.info("Season switch: new season %s opened, bets archived", race_data_manager.get_season_year())
+        elif result == "closed":
+            logger.info("Season switch: season %s archived, no new data yet", race_data_manager.get_season_year())
+        logger.info("Race schedule refreshed from F1 API")
         if race_data_manager.update_drivers_from_api():
             logger.info("Drivers refreshed from F1 API")
             resolution_service.refresh_driver_teams()

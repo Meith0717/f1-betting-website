@@ -394,8 +394,8 @@ def _admin_client(client):
     return user_service
 
 
-def test_manual_close_season_guards(app, client):
-    """Close Season: blocked while a race is upcoming; archives when season is over."""
+def test_switch_season_blocked_while_race_upcoming(app, client):
+    """The single switch action is blocked while a race is still upcoming."""
     from app.race_data_manager import race_data_manager as rdm
     from datetime import timedelta
     from app.timezone_utils import timezone_utils
@@ -405,59 +405,43 @@ def test_manual_close_season_guards(app, client):
         us = _admin_client(client)
         uid = us.id_of("adm")
         future = timezone_utils.utc_now() + timedelta(days=10)
-        past = timezone_utils.utc_now() - timedelta(days=5)
         rdm.save_races({"races": [{"id": "test_2026", "name": "Test GP", "round": 1,
                                    "date": future.date().isoformat(), "time": "14:00:00Z", "sessions": []}]})
         bet_service.save_all({"race_bets": {"test_2026:Race": {
             "status": "resolved", "resolved_at": "2026-01-01T00:00:00+00:00",
             "user_bets": {uid: {"drivers": [], "fastest_lap": None, "perfect_podium": 0, "points_awarded": 4, "created_at": ""}}}}, "metadata": {}})
-
-        # upcoming race -> close blocked, nothing archived
-        r = client.post("/admin/season/close")
-        assert r.status_code == 302
+        assert bet_service.switch_season() == "blocked"
         assert archive_service.get_season_years() == []
         assert bet_service.load_all()["race_bets"] != {}
-
-        # season over -> close archives and clears bets
-        rdm.save_races({"races": [{"id": "test_2026", "name": "Test GP", "round": 1,
-                                   "date": past.date().isoformat(), "time": "14:00:00Z", "sessions": []}]})
-        r = client.post("/admin/season/close")
+        r = client.post("/admin/season/switch")
         assert r.status_code == 302
-        assert archive_service.get_season_years() == ["2026"]
-        assert bet_service.load_all()["race_bets"] == {}
-        # closing again -> already archived, no error
-        r = client.post("/admin/season/close")
-        assert r.status_code == 302
-
-        # open without new data -> stays closed
-        r = client.post("/admin/season/open")
-        assert r.status_code == 302
-        from app.services.view_models import season_view_state
-        assert season_view_state(rdm, archive_service) == "closed"
-
         us.delete("adm")
-        archive_service._store.save({"seasons": {}})
         rdm.save_races({"races": []})
+        bet_service.save_all({"race_bets": {}, "metadata": {}})
 
 
-def test_open_season_blocked_while_active(app, client):
-    """Open Season must not be usable while the current season is still active."""
+def test_switch_season_archives_when_over(app, client):
+    """Season over: switch archives the season and clears bets (pull finds no new data in tests)."""
     from app.race_data_manager import race_data_manager as rdm
     from datetime import timedelta
     from app.timezone_utils import timezone_utils
 
     with app.app_context():
+        archive_service._store.save({"seasons": {}})
         us = _admin_client(client)
-        future = timezone_utils.utc_now() + timedelta(days=10)
+        uid = us.id_of("adm")
+        past = timezone_utils.utc_now() - timedelta(days=5)
         rdm.save_races({"races": [{"id": "test_2026", "name": "Test GP", "round": 1,
-                                   "date": future.date().isoformat(), "time": "14:00:00Z", "sessions": []}]})
-        # archive exists (e.g. test data), current season active -> open blocked
-        archive_service._store.save({"seasons": {"2025": {"races": {}}}})
-        r = client.post("/admin/season/open")
-        assert r.status_code == 302
+                                   "date": past.date().isoformat(), "time": "14:00:00Z", "sessions": []}]})
+        bet_service.save_all({"race_bets": {"test_2026:Race": {
+            "status": "resolved", "resolved_at": "2026-01-01T00:00:00+00:00",
+            "user_bets": {uid: {"drivers": [], "fastest_lap": None, "perfect_podium": 0, "points_awarded": 4, "created_at": ""}}}}, "metadata": {}})
+        result = bet_service.switch_season()
+        assert result in ("closed", "no-new-data")  # pull finds nothing new offline
+        assert archive_service.get_season_years() == ["2026"]
+        assert bet_service.load_all()["race_bets"] == {}
         from app.services.view_models import season_view_state
-        assert season_view_state(rdm, archive_service) == "active"  # unchanged
-
+        assert season_view_state(rdm, archive_service) == "closed"
         us.delete("adm")
         archive_service._store.save({"seasons": {}})
         rdm.save_races({"races": []})

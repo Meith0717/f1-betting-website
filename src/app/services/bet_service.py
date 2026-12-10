@@ -62,6 +62,30 @@ class BetService:
         """Inject the race manager (called after both are constructed)."""
         self._race_manager = race_manager
 
+    def switch_season(self) -> str:
+        """The ONE season-switch action: archive the current season (if it is
+        over and not archived yet), then pull new calendar data.
+        Returns one of:
+          'blocked'      — a race is still upcoming, nothing was archived
+          'opened'       — new season data pulled (different, unarchived year)
+          'closed'       — current season is archived, no new data yet
+          'no-new-data'  — active season, pull found nothing new
+        """
+        rm = self._race_manager
+        old_year = rm.get_season_year() if rm else None
+        if rm and rm.get_next_race() is not None:
+            return "blocked"
+        if old_year and not archive_service.has_season(old_year):
+            self.reset_for_new_season()  # archive old bets (immutable) + delete live bets
+        if rm:
+            rm.update_races_from_api()
+        new_year = rm.get_season_year() if rm else None
+        if new_year and new_year != old_year and not archive_service.has_season(new_year):
+            return "opened"
+        if new_year and archive_service.has_season(new_year):
+            return "closed"
+        return "no-new-data"
+
     def set_user_service(self, user_service) -> None:
         """Inject the user service (to resolve username <-> stable user id)."""
         self._user_service = user_service

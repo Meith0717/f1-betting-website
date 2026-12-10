@@ -51,6 +51,19 @@ Root: `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `data/` + `instance/`
 - The F1 season has finished. The data in the currently deployed app will **NOT** be migrated.
 - Production stays online pinned at commit `5079a527f5b9ad4f4d7c6278b0966b504d2da149` (JSON-store version) until the next release.
 - The SQLite-based version is online with the prod data already migrated (legacy JSON import removed from the codebase).
+- **Season switch is ONE action** — `bet_service.switch_season()`: if no race is upcoming and the current season isn't archived, archive all bets (immutable per season in the `archive` store) and delete the live `bets` doc; then pull `current.json`. Returns `opened` (new unarchived year pulled) / `closed` (archived, no new data) / `no-new-data` / `blocked` (race upcoming). The same action runs on the weekly refresh (safe to automate — the archive preserves everything for review) and via the single "Archive season & pull new data" button on /admin/ (disabled while a race is upcoming). Two UI states only: `active` iff the current schedule year is not in the archive, else `closed` (`season_view_state()`). Accounts/invites/subscriptions persist forever; each season starts at 0 points; back up `./data/app.db` before a switch if you want the raw old data.
+- **Never commit data**: `src/app/data/`, `data/`, `instance/`, `.env`, `vapid_keys.json` are gitignored; `.dockerignore` excludes them from the image. History was purged of old data files (git-filter-repo) — keep it that way; do not re-add.
+- `config.py` paths: `_PROJECT_ROOT` (3× `..`) = repo/image root → `.env` lives there; `_INSTANCE_DIR` (2× `..` + `instance`) = `src/instance` → `.secret_key` lives there. In Docker: `/app/.env` and `/app/src/instance/.secret_key` (the bind mount). Do not "fix" one by breaking the other (incident 2026-12-08).
+
+## Docker / deploy
+- compose bind-mounts `./data:/app/src/app/data` and `./instance:/app/src/instance` (visible files in the host repo — backup = copy those two dirs). Container runs as non-root `app` (uid 1000); `.env` is baked with `--chown=app:app --chmod=644` (wildcard tolerates absence; runtime `env_file:` is the alternative). HEALTHCHECK on `/`.
+- Deploy on server: `git pull --ff-only`, `chown -R 1000:1000 data instance`, `docker compose down && docker compose up -d --build`, verify `curl localhost:8080` = 200 and health status, then `docker volume rm` any old named volumes.
+- Env vars: `SECRET_KEY`, `VAPID_*`, `APP_TIMEZONE`, `LOG_LEVEL`, `MAIL_*` (host/port/user/password/from/use_tls), `PUBLIC_BASE_URL`.
+
+## Season lifecycle & deployment plan (decided 2026-12)
+- The F1 season has finished. The data in the currently deployed app will **NOT** be migrated.
+- Production stays online pinned at commit `5079a527f5b9ad4f4d7c6278b0966b504d2da149` (JSON-store version) until the next release.
+- The SQLite-based version is online with the prod data already migrated (legacy JSON import removed from the codebase).
 - **Season switch is MANUAL** (admin reviews scores first): two states only — `active` iff the current schedule year is not in the archive, else `closed` (`season_view_state()` in `view_models.py`). On /admin/races the admin uses **Close Season** (enabled only when no race is upcoming and the season isn't archived yet: archives all bets via `bet_service.reset_for_new_season()` — immutable per season in the `archive` store — and deletes the live `bets` doc; the calendar is NOT cleared, the weekly refresh re-pulls it) and **Open Season** (pulls the calendar and reports whether a new, unarchived season was found; without new data it stays closed). The weekly refresh never archives/resets automatically. Accounts/invites/subscriptions persist forever; each season starts at 0 points; back up `./data/app.db` before closing a season if you want the raw old data.
 
 ## Auth & invites

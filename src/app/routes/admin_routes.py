@@ -103,7 +103,6 @@ def admin_dashboard():
     from ..services.archive_service import archive_service
 
     year = race_data_manager.get_season_year()
-    archived = bool(year and archive_service.has_season(year)) or (year is None and bool(archive_service.get_season_years()))
     next_race = race_data_manager.get_next_race()
     state = season_view_state(race_data_manager, archive_service)
     return render_template(
@@ -115,9 +114,7 @@ def admin_dashboard():
         season_state=state,
         season_year=year,
         next_race=next_race,
-        can_close=next_race is None and not archived,
-        # Open Season only makes sense when the current season is closed
-        can_open=state == "closed",
+        can_switch=next_race is None,
     )
 
 
@@ -395,44 +392,23 @@ def recalculate_points():
     return redirect(url_for("main.leaderboard"))
 
 
-@admin_bp.route("/season/close", methods=["POST"])
+@admin_bp.route("/season/switch", methods=["POST"])
 @admin_required
-def close_season():
-    """Close the current season: archive all bets under the current season
-    year and delete them (visible in History). Only possible when the season
-    is over (no upcoming race) and not archived yet. The calendar is NOT
-    cleared — the weekly refresh re-pulls it."""
-    from ..services.archive_service import archive_service
-    year = race_data_manager.get_season_year()
-    next_race = race_data_manager.get_next_race()
-    if next_race:
-        flash(f"Cannot close: {next_race.get('name')} is still upcoming — wait until the season is over.", "error")
-    elif year and archive_service.has_season(year):
-        flash(f"Season {year} is already archived.", "info")
-    elif bet_service.reset_for_new_season():
-        flash(f"Season {year} archived (see History) and bets deleted — the season is closed. Open the next season once new calendar data arrives.", "success")
+def switch_season():
+    """The one season-switch action: archive the current season (if over and
+    not archived) and pull new calendar data. Guarded against archiving while
+    a race is still upcoming."""
+    result = bet_service.switch_season()
+    if result == "blocked":
+        flash("Cannot switch: a race is still upcoming — wait until the season is over.", "error")
+    elif result == "opened":
+        year = race_data_manager.get_season_year()
+        flash(f"Season {year} opened — new calendar data found, betting starts at 0 points.", "success")
+    elif result == "closed":
+        year = race_data_manager.get_season_year()
+        flash(f"Season {year} is archived (see History) and no new season data is available yet.", "info")
     else:
-        flash("No bets to archive — season closed.", "info")
-    return redirect(url_for("admin.admin_dashboard"))
-
-
-@admin_bp.route("/season/open", methods=["POST"])
-@admin_required
-def open_season():
-    """Open a new season: pull the calendar and check whether it is a new
-    season (year not archived). Without new data the current season stays
-    as it is."""
-    from ..services.archive_service import archive_service
-    from ..services.view_models import season_view_state
-    if season_view_state(race_data_manager, archive_service) == "active":
-        flash("The current season is still active — close it first before opening a new one.", "error")
-        return redirect(url_for("admin.admin_dashboard"))
-    race_data_manager.update_races_from_api()
-    year = race_data_manager.get_season_year()
-    if year and not archive_service.has_season(year):
-        flash(f"Season {year} is open — new calendar data found, betting starts at 0 points.", "success")
-    else:
-        flash(f"No new season data — the calendar still shows season {year or '—'}. Try again after the next race weekend.", "info")
+        flash("No new season data — the calendar is unchanged. Try again after the first weekend of the new season.", "info")
     return redirect(url_for("admin.admin_dashboard"))
 
 
