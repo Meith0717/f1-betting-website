@@ -133,6 +133,7 @@ def history():
     if selected:
         races = archive_service.get_season(selected).get("races", {})
         ordered = sorted(races.items(), key=lambda kv: (kv[1].get("date") or "", kv[1].get("round") or 0))
+        # an archived season can exist without weekends (e.g. nothing resolved) — guard n=0
         rounds = [r.get("round") or i + 1 for i, (_, r) in enumerate(ordered)]
         chart["rounds"] = chart_delta["rounds"] = rounds
         # per-round totals, then per-user series with one value per round for
@@ -171,7 +172,7 @@ def history():
         n = len(rounds)
         ns = max(len(chart_delta["series"]), 1)
         iw, ih = W - L - R, H - T - B
-        group_w = iw / n - 6
+        group_w = (iw / n - 6) if n else 0
         bw = group_w / ns - 2
         chart_delta["max"] = max((v for s in chart_delta["series"] for v in s["points"]), default=1) or 1
         bars = []

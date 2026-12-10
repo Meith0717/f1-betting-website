@@ -330,3 +330,16 @@ def test_history_legend_toggle_markup(app, client):
         user_service.delete("t1")
         user_service.delete("t2")
         archive_service._store.save({"seasons": {}})
+
+
+def test_history_empty_archived_season_no_crash(app, client):
+    """An archived season with zero weekends must not crash the page (n=0 guard)."""
+    with app.app_context():
+        user_service.create("e1", "pw")
+        archive_service._store.save({"seasons": {"2026": {"races": {}}}})
+        client.post("/login", data={"username": "e1", "password": "pw"})
+        r = client.get("/history?season=2026")
+        assert r.status_code == 200
+        assert "Archive: Season 2026".encode() in r.data
+        user_service.delete("e1")
+        archive_service._store.save({"seasons": {}})
