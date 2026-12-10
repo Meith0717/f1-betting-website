@@ -102,38 +102,33 @@ def admin_dashboard():
     from ..services.view_models import season_view_state
     from ..services.archive_service import archive_service
 
+    year = race_data_manager.get_season_year()
+    archived = bool(year and archive_service.has_season(year)) or (year is None and bool(archive_service.get_season_years()))
+    next_race = race_data_manager.get_next_race()
+    state = season_view_state(race_data_manager, archive_service)
     return render_template(
         "admin/dashboard.html",
         users=users,
         total_points=user_service.total_points(),
         races=race_data_manager.get_all_races(),
         active_event_count=len(event_manager.list_events()),
-        season_state=season_view_state(race_data_manager, archive_service),
-        season_year=race_data_manager.get_season_year(),
+        season_state=state,
+        season_year=year,
+        next_race=next_race,
+        can_close=next_race is None and not archived,
+        # Open Season only makes sense when the current season is closed
+        can_open=state == "closed",
     )
 
 
 @admin_bp.route("/races")
 @admin_required
 def admin_races():
-    """Admin sub-page: race data management + cancel/reactivate + season switch."""
-    from ..services.archive_service import archive_service
-    from ..services.view_models import season_view_state
-    year = race_data_manager.get_season_year()
-    archived = bool(year and archive_service.has_season(year)) or (year is None and bool(archive_service.get_season_years()))
-    next_race = race_data_manager.get_next_race()
-    state = season_view_state(race_data_manager, archive_service)
+    """Admin sub-page: race data management + cancel/reactivate."""
     return render_template(
         "admin/races.html",
         races=race_data_manager.get_all_races(),
         canceled_race_ids=race_data_manager.get_canceled_race_ids(),
-        season_state=state,
-        season_year=year,
-        next_race=next_race,
-        can_close=next_race is None and not archived,
-        # Open Season only makes sense when the current season is closed
-        # and we're waiting for new (unarchived) calendar data
-        can_open=state == "closed",
     )
 
 
@@ -418,7 +413,7 @@ def close_season():
         flash(f"Season {year} archived (see History) and bets deleted — the season is closed. Open the next season once new calendar data arrives.", "success")
     else:
         flash("No bets to archive — season closed.", "info")
-    return redirect(url_for("admin.admin_races"))
+    return redirect(url_for("admin.admin_dashboard"))
 
 
 @admin_bp.route("/season/open", methods=["POST"])
@@ -431,14 +426,14 @@ def open_season():
     from ..services.view_models import season_view_state
     if season_view_state(race_data_manager, archive_service) == "active":
         flash("The current season is still active — close it first before opening a new one.", "error")
-        return redirect(url_for("admin.admin_races"))
+        return redirect(url_for("admin.admin_dashboard"))
     race_data_manager.update_races_from_api()
     year = race_data_manager.get_season_year()
     if year and not archive_service.has_season(year):
         flash(f"Season {year} is open — new calendar data found, betting starts at 0 points.", "success")
     else:
         flash(f"No new season data — the calendar still shows season {year or '—'}. Try again after the next race weekend.", "info")
-    return redirect(url_for("admin.admin_races"))
+    return redirect(url_for("admin.admin_dashboard"))
 
 
 @admin_bp.route("/update-races", methods=["POST"])

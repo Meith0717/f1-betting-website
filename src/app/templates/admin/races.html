@@ -8,47 +8,6 @@
   {% set icon = 'calendar' %}
   {% include '_page_header.html' %}
 
-  <!-- Season Switch (manual: close archives the season, open activates new data) -->
-  <div class="card mobile-admin-section">
-    <div class="card-header">
-      <h2 class="card-title">{{ icons.icon('flag') }} Season {{ season_year or '—' }}</h2>
-      <div class="race-meta">
-        {% if season_state == 'active' %}
-        <span class="admin-badge">active</span>
-        {% else %}
-        <span class="regular-badge">closed</span>
-        {% endif %}
-      </div>
-    </div>
-    <div class="card-content">
-      <div class="mobile-admin-actions">
-        <form method="POST" action="{{ url_for('admin.close_season') }}" class="action-form"
-              onsubmit="return confirm('Close the season now? All bets are archived (see History) and deleted — this cannot be undone.');">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="btn btn-danger btn-block" {% if not can_close %}disabled{% endif %}>
-            {{ icons.icon('flag') }} Close Season
-          </button>
-        </form>
-        {% if not can_close and season_state == 'active' and next_race %}
-        <p class="notif-description">Cannot close: {{ next_race.name }} is still upcoming.</p>
-        {% elif not can_close and season_state == 'closed' %}
-        <p class="notif-description">Season {{ season_year }} is already archived.</p>
-        {% endif %}
-        <form method="POST" action="{{ url_for('admin.open_season') }}" class="action-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="btn btn-primary btn-block" {% if not can_open %}disabled{% endif %}>
-            {{ icons.icon('calendar') }} Open Season
-          </button>
-        </form>
-        {% if not can_open and season_state == 'active' %}
-        <p class="notif-description">Cannot open: the current season is still active — close it first.</p>
-        {% elif not can_open %}
-        <p class="notif-description">Cannot open: no new season data — the calendar still shows season {{ season_year or '—' }}. Update Races after the first weekend of the new season.</p>
-        {% endif %}
-      </div>
-    </div>
-  </div>
-
   <!-- Data Management -->
   <div class="card mobile-admin-section">
     <div class="card-header">
