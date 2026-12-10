@@ -32,7 +32,8 @@
   {% endif %}
 
   {% if view_state == 'closed' and archive_year %}
-  <!-- Closed season: link to the archive + its final standings (nothing else) -->
+  <!-- Closed season: final standings of the archived season + link to the archive (nothing else) -->
+  {% include '_archive_season.html' %}
   <div class="card">
     <div class="card-content" style="text-align: center;">
       <a href="{{ url_for('main.history') }}" class="btn btn-primary btn-block">
@@ -40,7 +41,6 @@
       </a>
     </div>
   </div>
-  {% include '_archive_season.html' %}
   {% endif %}
 
   <!-- Next Race Card -->
