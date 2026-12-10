@@ -148,6 +148,34 @@ class TestInviteManagement:
             sess["username"] = "admin_y"
         r = client.get("/admin/users")
         assert r.status_code == 200
-        assert b"Invite Links" in r.data
+        assert b"Active Links" in r.data
         assert b"list@example.com" in r.data
+        assert b"Invite" in r.data
         user_service.delete("admin_y")
+
+    def test_unified_links_card_shows_resets_and_hides_used(self, client, fresh_reset_store):
+        user_service.create("admin_v", "pw", is_admin=True)
+        user_service.create("target", "pw", email="t@example.com")
+        inv_token = invite_service.create("pal@example.com")
+        reset_token = fresh_reset_store.create("target")
+        with client.session_transaction() as sess:
+            sess["username"] = "admin_v"
+        r = client.get("/admin/users")
+        assert b"Active Links" in r.data
+        assert b"pal@example.com" in r.data and b"Invite" in r.data
+        assert b"/admin/resets/delete" in r.data and b"Reset" in r.data  # reset row present
+        assert b"expires in" in r.data
+        # consume the invite -> it must disappear from the card
+        invite_service.consume(inv_token)
+        r = client.get("/admin/users")
+        assert b"pal@example.com" not in r.data
+        assert b"/admin/resets/delete" in r.data  # reset still open
+        # delete the reset via its route -> gone and revoked
+        import hashlib
+        h = hashlib.sha256(reset_token.encode()).hexdigest()
+        client.post("/admin/resets/delete", data={"token_hash": h})
+        assert fresh_reset_store.validate(reset_token) is None
+        r = client.get("/admin/users")
+        assert b"/admin/resets/delete" not in r.data  # reset row gone
+        user_service.delete("admin_v")
+        user_service.delete("target")

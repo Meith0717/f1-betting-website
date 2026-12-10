@@ -13,7 +13,7 @@ from ..services.bet_service import bet_service
 from ..services.resolution_service import resolution_service
 from ..services.mail_service import mail_service
 from ..services.invite_service import invite_service, INVITE_MAX_AGE
-from ..services.password_reset_service import password_reset_service
+from ..services.password_reset_service import password_reset_service, RESET_MAX_AGE
 from ..services.mail_templates import invite_email_html, reset_password_html
 import os
 from datetime import datetime, timedelta
@@ -130,28 +130,39 @@ def admin_users():
     from ..timezone_utils import timezone_utils
 
     now = timezone_utils.utc_now()
-    invites = []
-    for token_hash, entry in invite_service.list_invites().items():
-        try:
-            created = datetime.fromisoformat(entry.get("created_at", ""))
-            if created.tzinfo is None:
-                created = created.replace(tzinfo=now.tzinfo)
-        except (ValueError, TypeError):
-            created = now
-        expires = created + timedelta(seconds=INVITE_MAX_AGE)
-        used = bool(entry.get("used"))
-        if used:
-            status = "used"
-        elif expires <= now:
-            status = "expired"
-        else:
-            status = f"expires {_relative(expires - now)}"
-        invites.append({
-            "hash": token_hash,
-            "email": entry.get("email") or "",
-            "created": created.strftime("%d.%m.%Y %H:%M"),
-            "status": status,
-        })
+
+    def _link_entries(store_items, max_age, kind, label_of):
+        """Active (unused, unexpired) links as display dicts, newest first."""
+        out = []
+        for token_hash, entry in store_items.items():
+            try:
+                created = datetime.fromisoformat(entry.get("created_at", ""))
+                if created.tzinfo is None:
+                    created = created.replace(tzinfo=now.tzinfo)
+            except (ValueError, TypeError):
+                continue
+            expires = created + timedelta(seconds=max_age)
+            if entry.get("used") or expires <= now:
+                continue  # only open, unused links are listed
+            out.append({
+                "kind": kind,
+                "hash": token_hash,
+                "label": label_of(entry),
+                "created": created.strftime("%d.%m.%Y %H:%M"),
+                "status": f"expires {_relative(expires - now)}",
+                "_created_dt": created,
+            })
+        return out
+
+    links = (
+        _link_entries(invite_service.list_invites(), INVITE_MAX_AGE, "invite",
+                      lambda e: e.get("email") or "no email")
+        + _link_entries(password_reset_service.list_resets(), RESET_MAX_AGE, "reset",
+                        lambda e: e.get("username") or "?")
+    )
+    links.sort(key=lambda l: l["_created_dt"], reverse=True)
+    for l in links:
+        del l["_created_dt"]
 
     return render_template(
         "admin/users.html",
@@ -159,8 +170,19 @@ def admin_users():
         sorted_users=user_service.get_leaderboard(),
         invite_link=request.args.get("invite", ""),
         reset_link=request.args.get("reset_link", ""),
-        invites=invites,
+        links=links,
     )
+
+
+@admin_bp.route("/resets/delete", methods=["POST"])
+@admin_required
+def delete_reset():
+    """Manually delete (revoke) a password reset link by its token hash."""
+    if password_reset_service.delete_by_hash(request.form.get("token_hash", "")):
+        flash("Reset link deleted", "success")
+    else:
+        flash("Reset link not found", "error")
+    return redirect(url_for("admin.admin_users"))
 
 
 @admin_bp.route("/invites/delete", methods=["POST"])

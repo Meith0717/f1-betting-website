@@ -95,5 +95,29 @@ class PasswordResetService:
                 entry["used_at"] = timezone_utils.now_iso()
                 self._store.save(data)
 
+    def list_resets(self) -> Dict[str, Dict]:
+        """All tracked reset tokens: {token_hash: entry}. Newest first."""
+        with store_lock():
+            resets = self._store.load().get("resets", {})
+        def created(entry):
+            try:
+                return datetime.fromisoformat(entry.get("created_at", ""))
+            except (ValueError, TypeError):
+                return datetime.min.replace(tzinfo=timezone_utils.utc_now().tzinfo)
+        return dict(sorted(resets.items(), key=lambda kv: created(kv[1]), reverse=True))
+
+    def delete_by_hash(self, token_hash: str) -> bool:
+        """Manually delete a tracked reset token by its hash (admin link management)."""
+        if not token_hash:
+            return False
+        with store_lock():
+            data = self._store.load()
+            if token_hash in data["resets"]:
+                del data["resets"][token_hash]
+                self._store.save(data)
+                logger.info("Password reset token deleted manually (hash=%s…)", token_hash[:8])
+                return True
+        return False
+
 
 password_reset_service = PasswordResetService()
