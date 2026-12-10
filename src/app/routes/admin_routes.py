@@ -122,15 +122,18 @@ def admin_races():
     year = race_data_manager.get_season_year()
     archived = bool(year and archive_service.has_season(year)) or (year is None and bool(archive_service.get_season_years()))
     next_race = race_data_manager.get_next_race()
+    state = season_view_state(race_data_manager, archive_service)
     return render_template(
         "admin/races.html",
         races=race_data_manager.get_all_races(),
         canceled_race_ids=race_data_manager.get_canceled_race_ids(),
-        season_state=season_view_state(race_data_manager, archive_service),
+        season_state=state,
         season_year=year,
         next_race=next_race,
         can_close=next_race is None and not archived,
-        can_open=bool(archive_service.get_season_years()) and not archived,
+        # Open Season only makes sense when the current season is closed
+        # and we're waiting for new (unarchived) calendar data
+        can_open=state == "closed",
     )
 
 
@@ -425,6 +428,10 @@ def open_season():
     season (year not archived). Without new data the current season stays
     as it is."""
     from ..services.archive_service import archive_service
+    from ..services.view_models import season_view_state
+    if season_view_state(race_data_manager, archive_service) == "active":
+        flash("The current season is still active — close it first before opening a new one.", "error")
+        return redirect(url_for("admin.admin_races"))
     race_data_manager.update_races_from_api()
     year = race_data_manager.get_season_year()
     if year and not archive_service.has_season(year):

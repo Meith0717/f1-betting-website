@@ -439,3 +439,26 @@ def test_manual_close_season_guards(app, client):
         us.delete("adm")
         archive_service._store.save({"seasons": {}})
         rdm.save_races({"races": []})
+
+
+def test_open_season_blocked_while_active(app, client):
+    """Open Season must not be usable while the current season is still active."""
+    from app.race_data_manager import race_data_manager as rdm
+    from datetime import timedelta
+    from app.timezone_utils import timezone_utils
+
+    with app.app_context():
+        us = _admin_client(client)
+        future = timezone_utils.utc_now() + timedelta(days=10)
+        rdm.save_races({"races": [{"id": "test_2026", "name": "Test GP", "round": 1,
+                                   "date": future.date().isoformat(), "time": "14:00:00Z", "sessions": []}]})
+        # archive exists (e.g. test data), current season active -> open blocked
+        archive_service._store.save({"seasons": {"2025": {"races": {}}}})
+        r = client.post("/admin/season/open")
+        assert r.status_code == 302
+        from app.services.view_models import season_view_state
+        assert season_view_state(rdm, archive_service) == "active"  # unchanged
+
+        us.delete("adm")
+        archive_service._store.save({"seasons": {}})
+        rdm.save_races({"races": []})

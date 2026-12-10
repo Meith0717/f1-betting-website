@@ -40,7 +40,9 @@
             {{ icons.icon('calendar') }} Open Season
           </button>
         </form>
-        {% if not can_open %}
+        {% if not can_open and season_state == 'active' %}
+        <p class="notif-description">Cannot open: the current season is still active — close it first.</p>
+        {% elif not can_open %}
         <p class="notif-description">Cannot open: no new season data — the calendar still shows season {{ season_year or '—' }}. Update Races after the first weekend of the new season.</p>
         {% endif %}
       </div>
