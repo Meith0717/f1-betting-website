@@ -4,7 +4,7 @@ View-model builders — transform service data into template-ready structures.
 Keeps data-shaping logic out of route handlers and templates.
 """
 
-from typing import Dict, Optional, Tuple
+from typing import Dict, Optional
 
 from ..timezone_utils import timezone_utils
 

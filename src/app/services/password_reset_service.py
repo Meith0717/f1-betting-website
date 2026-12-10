@@ -6,7 +6,7 @@ tokens are self-contained (itsdangerous, signed with SECRET_KEY) and tracked
 by hash so each link works once. Reset links are valid for 1 hour.
 """
 
-from typing import Dict, Optional
+from typing import Dict
 
 from .link_service import LinkService, register_purpose
 

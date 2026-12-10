@@ -1,5 +1,4 @@
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash
-from ..auth_decorators import login_required
 from ..services.user_service import user_service
 from ..services.invite_service import invite_service
 from ..services.password_reset_service import password_reset_service

@@ -12,7 +12,7 @@ salts so tokens issued before a salt change still verify.
 
 import hashlib
 from datetime import datetime, timedelta
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 
 from itsdangerous import URLSafeTimedSerializer
 

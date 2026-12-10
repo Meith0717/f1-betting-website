@@ -6,7 +6,7 @@ tokens are self-contained (itsdangerous, signed with SECRET_KEY) and tracked
 by hash so each link works once.
 """
 
-from typing import Dict, Optional
+from typing import Dict
 
 from .link_service import LinkService, register_purpose
 

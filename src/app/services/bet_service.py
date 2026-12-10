@@ -184,21 +184,14 @@ class BetService:
         Pass save=False when closing several from one already-loaded
         data dict — the caller then saves once via save_all().
         """
-        if data is None:
-            with store_lock():
+        with store_lock():  # RLock — safe when the caller already holds it
+            if data is None:
                 data = self.load_all()
-                entry = self._pool(data, self.bet_key(race_id, session))
-                if entry.get("status") == "active":
-                    entry["status"] = "closed"
-                if save:
-                    self.save_all(data)
-        else:
             entry = self._pool(data, self.bet_key(race_id, session))
             if entry.get("status") == "active":
                 entry["status"] = "closed"
             if save:
-                with store_lock():
-                    self.save_all(data)
+                self.save_all(data)
         logger.info("Pool %s marked as closed", self.bet_key(race_id, session))
         return True
 
