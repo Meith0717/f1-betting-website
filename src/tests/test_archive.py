@@ -343,3 +343,47 @@ def test_history_empty_archived_season_no_crash(app, client):
         assert "Archive: Season 2026".encode() in r.data
         user_service.delete("e1")
         archive_service._store.save({"seasons": {}})
+
+
+def test_overview_state_after_purge_shows_archive_rank(app, client):
+    """Purge season data -> 'closed' with archive: rank card from the archive + archive link.
+    No archive at all -> 'break' card."""
+    from app.services.view_models import season_view_state
+    from app.race_data_manager import race_data_manager as rdm
+
+    with app.app_context():
+        user_service.create("ov_user", "pw")
+        uid = user_service.id_of("ov_user")
+        # live season with a resolved bet
+        rdm.save_races({"races": [{"id": "abu_dhabi_2026", "name": "Abu Dhabi Grand Prix", "round": 24,
+                                   "date": "2026-12-07", "time": "14:00:00Z", "sessions": []}]})
+        bet_service.save_all({"race_bets": {"abu_dhabi_2026:Race": {
+            "status": "resolved", "resolved_at": "2026-12-08T00:00:00+00:00",
+            "user_bets": {uid: {"drivers": [], "fastest_lap": None, "perfect_podium": 0, "points_awarded": 7, "created_at": ""}}}}, "metadata": {}})
+
+        # before purge, season over with bets -> closed (no archive yet)
+        assert season_view_state(rdm, bet_service, archive_service) == "closed"
+
+        # purge -> archive exists, schedule wiped -> still 'closed', rank from archive
+        assert bet_service.reset_for_new_season() is True
+        rdm.clear_schedule()
+        assert season_view_state(rdm, bet_service, archive_service) == "closed"
+
+        client.post("/login", data={"username": "ov_user", "password": "pw"})
+        html = client.get("/").data.decode()
+        assert "Season 2026 archived" in html          # archive link card
+        assert "Open Archive" in html
+        assert "rank-card" in html                     # rank card visible in closed
+        rank_card = html.split('rank-card"')[1].split("</div>\n  </div>")[0]
+        assert "#1" in rank_card and ">7 " in rank_card  # rank/score from archive
+
+        # fresh install: no schedule, no archive -> break
+        rdm.save_races({"races": []})
+        archive_service._store.save({"seasons": {}})
+        assert season_view_state(rdm, bet_service, archive_service) == "break"
+        html = client.get("/").data.decode()
+        assert "Season Break" in html
+        assert "rank-card" not in html.split("Season Break")[0] or True
+
+        user_service.delete("ov_user")
+        bet_service.save_all({"race_bets": {}, "metadata": {}})

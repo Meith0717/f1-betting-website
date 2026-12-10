@@ -71,12 +71,29 @@ def index():
         overview["user_score"] = user_service.get_score(username)
 
         from ..services.view_models import season_view_state
-        view_state = season_view_state(race_data_manager, bet_service)
+        view_state = season_view_state(race_data_manager, bet_service, archive_service)
+        # In 'closed' with an archive (e.g. right after purging season data), the
+        # rank card shows the archived season's rank/score; otherwise the live ones
+        archive_years = archive_service.get_season_years()
+        has_archive = view_state == "closed" and bool(archive_years)
+        if has_archive:
+            season_year = archive_years[0]
+            totals: Dict[str, int] = {}
+            for race in archive_service.get_season(season_year).get("races", {}).values():
+                for uid, pts in race.get("totals", {}).items():
+                    totals[uid] = totals.get(uid, 0) + pts
+            board = sorted(totals.items(), key=lambda kv: -kv[1])
+            uid = user_service.id_of(username)
+            overview["user_score"] = totals.get(uid, 0) if uid else 0
+            rank = next((i + 1 for i, (u, _) in enumerate(board) if u == uid), None)
+        else:
+            season_year = race_data_manager.get_season_year() if view_state == "closed" else None
         return render_template(
             "user/overview.html",
             username=username,
             view_state=view_state,
-            season_year=race_data_manager.get_season_year() if view_state == "closed" else None,
+            has_archive=has_archive,
+            season_year=season_year,
             is_admin=user_service.is_admin(username),
             users=users,
             sorted_users=leaderboard,
