@@ -25,9 +25,9 @@
           <button type="submit" class="btn btn-secondary btn-block">{{ icons.icon('driver') }} Update Drivers</button>
         </form>
         <form method="POST" action="{{ url_for('admin.reset_season') }}" class="action-form"
-              onsubmit="return confirm('Delete ALL bets? This starts a fresh season at 0 points and cannot be undone.');">
+              onsubmit="return confirm('Purge ALL season data (bets, races, drivers)? This cannot be undone.');">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="btn btn-danger btn-block">{{ icons.icon('flag') }} Reset bets (new season)</button>
+          <button type="submit" class="btn btn-danger btn-block">{{ icons.icon('flag') }} Purge season data</button>
         </form>
       </div>
     </div>

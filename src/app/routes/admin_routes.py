@@ -298,9 +298,9 @@ def recalculate_points():
 @admin_bp.route("/reset-season", methods=["POST"])
 @admin_required
 def reset_season():
-    """Manually delete all bets and start a fresh season at 0 points
-    (normally done automatically by the weekly refresh when a new season
-    is detected)."""
+    """Manually purge all season data: delete every bet and clear the
+    calendar/drivers (normally the calendar is re-pulled automatically by
+    the weekly refresh when a new season is detected)."""
     cleared = bet_service.reset_for_new_season()
     race_data_manager.clear_schedule()  # calendar/drivers are re-pulled by the weekly refresh
     flash("Bets deleted and calendar cleared — new season starts at 0 points" if cleared else "No bets to delete", "success" if cleared else "info")
