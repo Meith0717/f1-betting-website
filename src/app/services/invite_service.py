@@ -105,18 +105,5 @@ class InviteService:
                 return datetime.min.replace(tzinfo=timezone_utils.utc_now().tzinfo)
         return dict(sorted(invites.items(), key=lambda kv: created(kv[1]), reverse=True))
 
-    def delete_by_hash(self, token_hash: str) -> bool:
-        """Manually delete a tracked invite by its hash (admin invite management)."""
-        if not token_hash:
-            return False
-        with store_lock():
-            data = self._store.load()
-            if token_hash in data["invites"]:
-                del data["invites"][token_hash]
-                self._store.save(data)
-                logger.info("Invite deleted manually (hash=%s…)", token_hash[:8])
-                return True
-        return False
-
 
 invite_service = InviteService()

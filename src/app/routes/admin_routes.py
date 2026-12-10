@@ -174,28 +174,6 @@ def admin_users():
     )
 
 
-@admin_bp.route("/resets/delete", methods=["POST"])
-@admin_required
-def delete_reset():
-    """Manually delete (revoke) a password reset link by its token hash."""
-    if password_reset_service.delete_by_hash(request.form.get("token_hash", "")):
-        flash("Reset link deleted", "success")
-    else:
-        flash("Reset link not found", "error")
-    return redirect(url_for("admin.admin_users"))
-
-
-@admin_bp.route("/invites/delete", methods=["POST"])
-@admin_required
-def delete_invite():
-    """Manually delete (revoke) an invite link by its token hash."""
-    if invite_service.delete_by_hash(request.form.get("token_hash", "")):
-        flash("Invite link deleted", "success")
-    else:
-        flash("Invite link not found", "error")
-    return redirect(url_for("admin.admin_users"))
-
-
 @admin_bp.route("/system")
 @admin_required
 def admin_system():

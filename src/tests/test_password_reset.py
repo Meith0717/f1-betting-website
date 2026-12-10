@@ -120,25 +120,16 @@ class TestPasswordResetRoutes:
 
 
 class TestInviteManagement:
-    def test_list_and_delete(self, client):
+    def test_list_invites(self, client):
         user_service.create("admin_x", "pw", is_admin=True)
         t1 = invite_service.create("a@example.com")
         t2 = invite_service.create()
         listing = invite_service.list_invites()
         assert len(listing) >= 2
         import hashlib
-        h1 = hashlib.sha256(t1.encode()).hexdigest()
-        assert h1 in listing
-
-        with client.session_transaction() as sess:
-            sess["username"] = "admin_x"
-        r = client.post("/admin/invites/delete", data={"token_hash": h1})
-        assert r.status_code == 302
-        assert h1 not in invite_service.list_invites()
-        assert invite_service.validate(t1) is None  # revoked
-        # other invite untouched
+        assert hashlib.sha256(t1.encode()).hexdigest() in listing
+        assert invite_service.validate(t1) is not None
         assert invite_service.validate(t2) is not None
-        invite_service.delete_by_hash(hashlib.sha256(t2.encode()).hexdigest())
         user_service.delete("admin_x")
 
     def test_admin_users_page_lists_invites(self, client):
@@ -163,19 +154,13 @@ class TestInviteManagement:
         r = client.get("/admin/users")
         assert b"Active Links" in r.data
         assert b"pal@example.com" in r.data and b"Invite" in r.data
-        assert b"/admin/resets/delete" in r.data and b"Reset" in r.data  # reset row present
+        assert b"Reset" in r.data  # reset row present (type pill)
         assert b"expires in" in r.data
+        assert b"/admin/resets/delete" not in r.data  # no delete buttons anymore
         # consume the invite -> it must disappear from the card
         invite_service.consume(inv_token)
         r = client.get("/admin/users")
         assert b"pal@example.com" not in r.data
-        assert b"/admin/resets/delete" in r.data  # reset still open
-        # delete the reset via its route -> gone and revoked
-        import hashlib
-        h = hashlib.sha256(reset_token.encode()).hexdigest()
-        client.post("/admin/resets/delete", data={"token_hash": h})
-        assert fresh_reset_store.validate(reset_token) is None
-        r = client.get("/admin/users")
-        assert b"/admin/resets/delete" not in r.data  # reset row gone
+        assert b"Reset" in r.data  # reset still open
         user_service.delete("admin_v")
         user_service.delete("target")

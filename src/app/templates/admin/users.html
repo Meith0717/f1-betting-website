@@ -120,14 +120,6 @@
             <span>{{ icons.icon('clock') }} created {{ link.created }}</span>
             <span>{{ icons.icon('flag') }} {{ link.status }}</span>
           </div>
-          <div class="action-cell user-actions">
-            <form method="POST" action="{{ url_for('admin.delete_reset') if link.kind == 'reset' else url_for('admin.delete_invite') }}" class="inline-form user-action-delete"
-                  onsubmit="return confirm('Delete this {{ link.kind }} link? It can no longer be used.');">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <input type="hidden" name="token_hash" value="{{ link.hash }}">
-              <button type="submit" class="btn btn-danger btn-small" title="Delete {{ link.kind }} link">{{ icons.icon('trash') }}</button>
-            </form>
-          </div>
         </div>
         {% endfor %}
       </div>
