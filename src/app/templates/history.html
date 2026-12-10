@@ -3,30 +3,6 @@
 {% block content %}
 
 <div class="container">
-  <div class="page-header">
-    <a href="{{ url_for('main.index') }}" class="back-button">{{ icons.icon('back') }}</a>
-    <h1 class="page-title">{{ icons.icon('clock', 'page-title-icon') }} Archive{% if year %}: Season {{ year }}{% endif %}</h1>
-    {% if years|length > 1 %}
-    <div class="season-switch">
-      {% if prev_year %}
-      <a href="{{ url_for('main.history', season=prev_year) }}" class="season-arrow" title="Older season ({{ prev_year }})">{{ icons.icon('back') }}</a>
-      {% else %}
-      <span class="season-arrow disabled">{{ icons.icon('back') }}</span>
-      {% endif %}
-      <select class="form-control season-select" onchange="window.location.href='{{ url_for('main.history') }}?season=' + this.value;">
-        {% for y in years %}
-        <option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>
-        {% endfor %}
-      </select>
-      {% if next_year %}
-      <a href="{{ url_for('main.history', season=next_year) }}" class="season-arrow" title="Newer season ({{ next_year }})" style="transform: scaleX(-1);">{{ icons.icon('back') }}</a>
-      {% else %}
-      <span class="season-arrow disabled" style="transform: scaleX(-1);">{{ icons.icon('back') }}</span>
-      {% endif %}
-    </div>
-    {% endif %}
-  </div>
-
   {% if not years %}
   <div class="card">
     <div class="card-content">
@@ -38,11 +14,31 @@
   {% endif %}
 
   {% if year %}
-  <div class="card">
-    <div class="card-header">
-      <h2 class="card-title">{{ icons.icon('trophy') }} Season {{ year }} — Standings</h2>
+  <!-- Hero (as on the overview, without button) merged with the standings card -->
+  <div class="card season-over-card">
+    <div class="card-content season-over-hero">
+      <span class="season-over-icon">{{ icons.icon('clock') }}</span>
+      <h3 class="season-over-title">Archive: Season {{ year }}</h3>
+      <div class="season-switch">
+        {% if prev_year %}
+        <a href="{{ url_for('main.history', season=prev_year) }}" class="season-arrow" title="Older season ({{ prev_year }})">{{ icons.icon('back') }}</a>
+        {% elif years|length > 1 %}
+        <span class="season-arrow disabled">{{ icons.icon('back') }}</span>
+        {% endif %}
+        <select class="form-control season-select" onchange="window.location.href='{{ url_for('main.history') }}?season=' + this.value;">
+          {% for y in years %}
+          <option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>
+          {% endfor %}
+        </select>
+        {% if next_year %}
+        <a href="{{ url_for('main.history', season=next_year) }}" class="season-arrow" title="Newer season ({{ next_year }})" style="transform: scaleX(-1);">{{ icons.icon('back') }}</a>
+        {% elif years|length > 1 %}
+        <span class="season-arrow disabled" style="transform: scaleX(-1);">{{ icons.icon('back') }}</span>
+        {% endif %}
+      </div>
     </div>
-    <div class="card-content">
+    <div class="card-content" style="padding-top: 0;">
+      <p class="card-subtitle" style="text-align: center; margin-bottom: 12px;">{{ icons.icon('trophy') }} Final standings</p>
       <div class="mobile-leaderboard">
         {% for name, pts in season_lb %}
         <div class="leaderboard-item rank-{{ loop.index }} {% if name == username %}current-user{% endif %}">

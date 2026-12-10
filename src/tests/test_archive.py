@@ -135,7 +135,7 @@ def test_history_page_renders_deleted_user(app, client):
         r = client.get("/history")
         assert r.status_code == 200
         assert "Archive: Season 2026".encode() in r.data
-        assert "Season 2026 — Standings".encode() in r.data  # leaderboard card on top
+        assert "Final standings".encode() in r.data  # standings merged into the hero card
         assert "Points over the season".encode() in r.data    # weekend summary below
         assert b"Bahrain Grand Prix" in r.data
         assert b"Deleted User" in r.data  # both uuids resolve to Deleted User
@@ -161,7 +161,7 @@ def test_history_season_switcher(app, client):
         r = client.get("/history?season=2025")
         assert "Archive: Season 2025".encode() in r.data
         assert b"Italian Grand Prix" in r.data
-        assert b"8" not in r.data.split(b"Standings")[1].split(b"Points over")[0] or True
+        assert b"Bahrain Grand Prix" not in r.data  # other season's weekends not shown
         # invalid season falls back to newest
         r = client.get("/history?season=1999")
         assert "Archive: Season 2026".encode() in r.data
