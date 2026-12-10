@@ -113,6 +113,48 @@
   </div>
   {% endif %}
 
+  {% if chart_delta.series and chart_delta.rounds|length > 1 %}
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">{{ icons.icon('podium') }} Points per round</h2>
+    </div>
+    <div class="card-content">
+      {% set W = 640 %}{% set H = 240 %}{% set L = 34 %}{% set R = 8 %}{% set T = 10 %}{% set B = 22 %}
+      {% set n = chart_delta.rounds|length %}
+      {% set iw = W - L - R %}{% set ih = H - T - B %}
+      {% set bw = (iw / n) - 6 %}
+      <svg viewBox="0 0 {{ W }} {{ H }}" class="score-chart" role="img" aria-label="Points gained per round">
+        {% for g in range(0, chart_delta.max + 1, (chart_delta.max // 4) if chart_delta.max > 4 else 1) %}
+        {% set gy = T + ih - (g / chart_delta.max) * ih %}
+        <line x1="{{ L }}" y1="{{ gy }}" x2="{{ W - R }}" y2="{{ gy }}" class="chart-grid"/>
+        <text x="{{ L - 6 }}" y="{{ gy + 4 }}" class="chart-label" text-anchor="end">{{ g }}</text>
+        {% endfor %}
+        {% for r in chart_delta.rounds %}
+        {% set gx = L + (loop.index0 / n) * iw + 3 %}
+        <text x="{{ gx + bw / 2 }}" y="{{ H - 6 }}" class="chart-label" text-anchor="middle">{{ r }}</text>
+        {% endfor %}
+        {% for i in range(n) %}
+        {% set gx = L + (i / n) * iw + 3 %}
+        {% set stack_y = T + ih %}
+        {% for s in chart_delta.series %}
+        {% set v = s.points[i] if s.points|length > i else 0 %}
+        {% if v > 0 %}
+        {% set seg_h = (v / chart_delta.max) * ih %}
+        <rect x="{{ gx|round(1) }}" y="{{ (stack_y - seg_h)|round(1) }}" width="{{ bw|round(1) }}" height="{{ seg_h|round(1) }}" fill="{{ s.color }}" rx="2"/>
+        {% set stack_y = stack_y - seg_h %}
+        {% endif %}
+        {% endfor %}
+        {% endfor %}
+      </svg>
+      <div class="chart-legend">
+        {% for s in chart_delta.series %}
+        <span class="chart-legend-item"><span class="chart-dot" style="background: {{ s.color }};"></span>{{ s.name }}</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
   <div class="card">
     <div class="card-header">
       <h2 class="card-title">{{ icons.icon('chart') }} Points over the season</h2>

@@ -126,29 +126,45 @@ def history():
             weekends.append({"id": race_id, **race, "standings": standings})
         weekends.sort(key=lambda r: (r.get("date") or "", r.get("round") or 0))
 
-    # Chart: cumulative points per user over the season's rounds
+    # Charts: cumulative points per user over the season's rounds, plus
+    # points gained per round (delta) as a stacked bar chart
     chart = {"rounds": [], "series": []}
+    chart_delta = {"rounds": [], "series": []}
     if selected:
         races = archive_service.get_season(selected).get("races", {})
         ordered = sorted(races.items(), key=lambda kv: (kv[1].get("date") or "", kv[1].get("round") or 0))
-        chart["rounds"] = [r.get("round") or i + 1 for i, (_, r) in enumerate(ordered)]
-        cum: Dict[str, int] = {}
-        per_round: Dict[str, list] = {}
-        for _, race in ordered:
-            for uid, pts in race.get("totals", {}).items():
-                cum[uid] = cum.get(uid, 0) + pts
-            # one value per round for EVERY user — carry the total forward
-            # when they didn't score that weekend, so X positions align
-            for uid in cum:
-                per_round.setdefault(uid, []).append(cum[uid])
+        rounds = [r.get("round") or i + 1 for i, (_, r) in enumerate(ordered)]
+        chart["rounds"] = chart_delta["rounds"] = rounds
+        # per-round totals, then per-user series with one value per round for
+        # EVERY user (0 when they didn't score / carried-forward cumulative),
+        # so X positions align across all series
+        round_totals = [dict(race.get("totals", {})) for _, race in ordered]
+        uids = sorted({uid for rt in round_totals for uid in rt})
+        cum: Dict[str, int] = {u: 0 for u in uids}
+        per_round: Dict[str, list] = {u: [] for u in uids}
+        delta: Dict[str, list] = {u: [] for u in uids}
+        for rt in round_totals:
+            for uid in uids:
+                pts = rt.get(uid, 0)
+                cum[uid] += pts
+                per_round[uid].append(cum[uid])
+                delta[uid].append(pts)
         palette = ["#e10600", "#4da3ff", "#3ddc84", "#ffb020", "#c792ea", "#ff7ab8", "#2dd4bf", "#9aa7bd"]
+        order = sorted(cum.items(), key=lambda kv: -kv[1])
         chart["series"] = [
             {"name": user_service.name_of(u) or "Deleted User",
              "color": palette[i % len(palette)],
              "points": per_round.get(u, [])}
-            for i, (u, _) in enumerate(sorted(cum.items(), key=lambda kv: -kv[1]))
+            for i, (u, _) in enumerate(order)
+        ]
+        chart_delta["series"] = [
+            {"name": user_service.name_of(u) or "Deleted User",
+             "color": palette[i % len(palette)],
+             "points": delta.get(u, [])}
+            for i, (u, _) in enumerate(order)
         ]
         chart["max"] = max((v for s in chart["series"] for v in s["points"]), default=1) or 1
+        chart_delta["max"] = max((v for s in chart_delta["series"] for v in s["points"]), default=1) or 1
 
     idx = years.index(selected) if selected in years else -1
     prev_year = years[idx + 1] if 0 <= idx < len(years) - 1 else None  # older season
@@ -157,7 +173,7 @@ def history():
         "history.html",
         username=session["username"],
         years=years, year=selected,
-        season_lb=season_lb, weekends=weekends, chart=chart,
+        season_lb=season_lb, weekends=weekends, chart=chart, chart_delta=chart_delta,
         prev_year=prev_year, next_year=next_year,
     )
 

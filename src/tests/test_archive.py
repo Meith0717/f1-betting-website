@@ -246,3 +246,26 @@ def test_chart_cumulative_data(app):
         us.delete("c1")
         us.delete("c2")
         archive_service._store.save({"seasons": {}})
+
+
+def test_history_points_per_round_chart(app, client):
+    """Delta chart: stacked bars per round with per-user segments."""
+    with app.app_context():
+        user_service.create("d1", "pw")
+        user_service.create("d2", "pw")
+        u1, u2 = user_service.id_of("d1"), user_service.id_of("d2")
+        archive_service._store.save({"seasons": {"2026": {"races": {
+            "r1_2026": {"round": 1, "name": "R1", "date": "2026-03-01", "totals": {u1: 3, u2: 1}},
+            "r2_2026": {"round": 2, "name": "R2", "date": "2026-03-08", "totals": {u1: 5}},
+            "r3_2026": {"round": 3, "name": "R3", "date": "2026-03-15", "totals": {u2: 4}},
+        }}}})
+        client.post("/login", data={"username": "d1", "password": "pw"})
+        html = client.get("/history").data.decode()
+        assert "Points per round" in html
+        bars = html.split("Points per round")[1].split("Points over the season")[0]
+        # round 1: two segments (3 + 1), round 2: one (5), round 3: one (4)
+        assert bars.count("<rect") == 4
+        assert html.count("<polyline") == 2  # cumulative chart still there
+        user_service.delete("d1")
+        user_service.delete("d2")
+        archive_service._store.save({"seasons": {}})
