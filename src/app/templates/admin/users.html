@@ -67,14 +67,14 @@
     </div>
     <div class="card-content">
       <p class="text-small text-muted">
-        Creates a single-use registration link (valid 24 hours). If a mail server is configured and an email is given, the link is sent directly.
+        Single-use link, valid 24 hours. Sent directly if a mail server is configured.
       </p>
       <form method="POST" action="{{ url_for('admin.create_invite') }}" class="invite-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group">
           <label for="invite_email" class="form-label">Email (optional)</label>
           <input type="email" id="invite_email" name="email" class="form-control mobile-input"
-                 placeholder="friend@example.com — leave empty to copy the link" />
+                 placeholder="friend@example.com" />
         </div>
         <button type="submit" class="btn btn-primary btn-block">{{ icons.icon('megaphone') }} Create Invite Link</button>
       </form>
