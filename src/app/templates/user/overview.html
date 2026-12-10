@@ -8,7 +8,8 @@
     <h1 class="mobile-page-title">{{ icons.icon('driver') }} Welcome, {{ username }}!</h1>
   </div>
 
-  <!-- Rank Card (active: live rank/score; closed: from the last archived season) -->
+  <!-- Rank Card (active only; closed shows the archive standings below) -->
+  {% if view_state == 'active' %}
   <div class="card rank-card">
     <div class="card-content rank-card-content">
       <div class="rank-info">
@@ -28,8 +29,10 @@
     </div>
   </div>
 
+  {% endif %}
+
   {% if view_state == 'closed' and archive_year %}
-  <!-- Closed season: final standings + charts from the archive, with a link to it -->
+  <!-- Closed season: link to the archive + its final standings (nothing else) -->
   <div class="card">
     <div class="card-content" style="text-align: center;">
       <a href="{{ url_for('main.history') }}" class="btn btn-primary btn-block">

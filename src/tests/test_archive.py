@@ -371,9 +371,10 @@ def test_overview_state_after_purge_shows_archive_rank(app, client):
 
         client.post("/login", data={"username": "ov_user", "password": "pw"})
         html = client.get("/").data.decode()
-        assert "rank-card" in html                     # closed shows the rank card from the archive
-        rank_card = html.split('rank-card"')[1].split("</div>\n  </div>")[0]
-        assert "#1" in rank_card and ">7 " in rank_card  # rank/score from archive
+        assert "Final standings" in html and "Open Archive" in html  # closed shows archive standings + link
+        assert "rank-card" not in html               # no other cards when closed
+        standings = html.split("Final standings")[1].split("</div>\n  </div>")[0]
+        assert "podium-entry" in standings and "7 pts" in standings  # rank/score from archive
 
         # fresh install: no schedule, no archive -> break
         rdm.save_races({"races": []})
@@ -400,6 +401,7 @@ def test_manual_close_season_guards(app, client):
     from app.timezone_utils import timezone_utils
 
     with app.app_context():
+        archive_service._store.save({"seasons": {}})
         us = _admin_client(client)
         uid = us.id_of("adm")
         future = timezone_utils.utc_now() + timedelta(days=10)

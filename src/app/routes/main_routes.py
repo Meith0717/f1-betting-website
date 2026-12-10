@@ -77,11 +77,8 @@ def index():
         archive_years = archive_service.get_season_years()
         if view_state == "closed" and archive_years:
             season_year = archive_years[0]
-            av = _archive_view(season_year)
             overview["archive_year"] = season_year
-            overview["season_lb"] = av["season_lb"]
-            overview["chart"] = av["chart"]
-            overview["chart_delta"] = av["chart_delta"]
+            overview["season_lb"] = _archive_view(season_year)["season_lb"]
             totals: Dict[str, int] = {}
             for race in archive_service.get_season(season_year).get("races", {}).values():
                 for uid, pts in race.get("totals", {}).items():
