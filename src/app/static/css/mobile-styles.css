@@ -20,16 +20,16 @@
   --danger: #fb4d5e;
   --danger-soft: rgba(251, 77, 94, 0.13);
 
-  --bg: #07070b;
-  --surface: #111118;
-  --surface-2: #17171f;
-  --surface-3: #23232e;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  --bg: #0b0b11;
+  --surface: #16161f;
+  --surface-2: #1e1e2a;
+  --surface-3: #2b2b3a;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.2);
 
   --text: #f5f5f7;
-  --text-2: #a8a8b3;
-  --text-3: #71717d;
+  --text-2: #b0b0bc;
+  --text-3: #7d7d8a;
 
   --radius-sm: 8px;
   --radius: 12px;
@@ -46,8 +46,8 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
-  --glass: rgba(13, 13, 19, 0.72);
-  --blur: 18px;
+  --glass: rgba(20, 20, 29, 0.5);
+  --blur: 28px;
 
   --container: 680px;
   --ease: 0.22s cubic-bezier(0.4, 0, 0.2, 1);
@@ -68,15 +68,27 @@ body {
   font-size: 16px;
   line-height: 1.55;
   color: var(--text);
-  background:
-    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1.3px),
-    radial-gradient(1100px 620px at 50% -14%, rgba(225, 6, 0, 0.22), transparent 62%),
-    linear-gradient(180deg, #0d0d13 0%, #050508 100%);
-  background-size: 24px 24px, auto, auto;
-  background-attachment: fixed;
+  /* background lives on body::below — iOS Safari ignores
+     background-attachment: fixed, which made the bg scroll on iPhone */
+  background: transparent;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
+}
+
+/* Fixed backdrop: a fixed-position pseudo-element stays put on iOS,
+   where background-attachment: fixed is not supported */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1.3px),
+    radial-gradient(1100px 620px at 50% -14%, rgba(225, 6, 0, 0.26), transparent 62%),
+    linear-gradient(180deg, #13131c 0%, #0a0a10 100%);
+  background-size: 24px 24px, auto, auto;
 }
 
 /* Room for the floating tab bar (only when it is rendered) */
@@ -96,11 +108,17 @@ img { display: block; max-width: 100%; }
 
 h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
 
+/* Scrollbars: hidden on mobile (overlay scrollbars anyway); on desktop a
+   minimal 4px translucent thumb, no track — just a scroll-position cue */
+html { scrollbar-width: none; } /* Firefox */
+::-webkit-scrollbar { display: none; width: 0; height: 0; } /* WebKit/Safari */
+
 @media (min-width: 768px) {
-  ::-webkit-scrollbar { width: 10px; }
+  html { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent; }
+  ::-webkit-scrollbar { display: block; width: 4px; height: 4px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: var(--radius-full); border: 2px solid var(--bg); }
-  ::-webkit-scrollbar-thumb:hover { background: var(--text-3); }
+  ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: var(--radius-full); }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.3); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -246,8 +264,8 @@ h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
   right: 0;
   /* nearly opaque + stronger blur so page content doesn't show through */
   background: rgba(10, 10, 15, 0.94);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(var(--blur));
+  -webkit-backdrop-filter: blur(var(--blur));
   border-bottom: 1px solid var(--border-strong);
   box-shadow: var(--shadow-lg);
   padding: 10px 16px 14px;
@@ -270,14 +288,16 @@ h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
 .tab-bar {
   display: flex;
   position: fixed;
-  bottom: 12px;
+  /* float ABOVE the home-indicator safe area — the pill itself must not
+     extend into it (in standalone PWA mode the safe inset is 34px, and
+     growing the pill height instead left a dead band under the tabs) */
+  bottom: calc(6px + var(--safe-bottom));
   left: 12px;
   right: 12px;
   max-width: 480px;
   margin: 0 auto;
-  height: calc(var(--tab-h) + var(--safe-bottom));
+  height: var(--tab-h);
   padding: 6px;
-  padding-bottom: calc(6px + var(--safe-bottom));
   background: var(--glass);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
@@ -364,7 +384,7 @@ h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
 
 /* ---------- Cards ---------- */
 .card {
-  background: rgba(17, 17, 24, 0.6);
+  background: rgba(22, 22, 31, 0.55);
   backdrop-filter: blur(var(--blur));
   -webkit-backdrop-filter: blur(var(--blur));
   border: 1px solid var(--border);
@@ -455,17 +475,17 @@ h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
 .btn-outline-dark:hover { background: var(--surface-2); text-decoration: none; color: var(--text); }
 
 .btn-block { width: 100%; }
-.btn-large { min-height: 54px; font-size: 16px; padding: 0 28px; }
+.btn-large { min-height: 48px; font-size: 16px; padding: 0 28px; }
 .btn-small { min-height: 38px; font-size: 13px; padding: 0 15px; }
 .btn-sm { min-height: 32px; font-size: 13px; padding: 0 12px; }
 
 /* ---------- Forms ---------- */
-.form-group { margin-bottom: 16px; }
+.form-group { margin-bottom: 12px; }
 .form-group:last-child { margin-bottom: 0; }
 
 .form-group label, .form-label {
   display: block;
-  margin-bottom: 7px;
+  margin-bottom: 5px;
   font-size: 13.5px;
   font-weight: 600;
   color: var(--text-2);
@@ -473,8 +493,8 @@ h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
 
 .form-control {
   width: 100%;
-  min-height: 50px;
-  padding: 12px 16px;
+  min-height: 46px;
+  padding: 10px 14px;
   font-size: 16px;
   font-family: var(--font);
   color: var(--text);
@@ -528,7 +548,7 @@ select.form-control:invalid { color: var(--text-3); }
   gap: 9px;
   font-size: 14px;
   color: var(--text-2);
-  margin: 2px 0 18px;
+  margin: 0 0 12px;
   cursor: pointer;
   user-select: none;
 }
@@ -594,38 +614,40 @@ select.form-control:invalid { color: var(--text-3); }
 
 /* ---------- Welcome / auth screens ---------- */
 .auth-wrap {
-  min-height: calc(100vh - var(--nav-h) - var(--safe-top) - 48px);
+  min-height: calc(100vh - var(--nav-h) - var(--safe-top) - 84px); /* nav + container padding */
+  min-height: calc(100dvh - var(--nav-h) - var(--safe-top) - 84px); /* iOS URL bar */
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 28px 0;
+  padding: 8px 0;
 }
 @media (max-width: 767px) {
-  body.has-tabbar .auth-wrap { min-height: calc(100vh - var(--nav-h) - var(--safe-top) - var(--tab-h) - 60px); }
+  body.has-tabbar .auth-wrap { min-height: calc(100vh - var(--nav-h) - var(--safe-top) - var(--tab-h) - 60px);
+  min-height: calc(100dvh - var(--nav-h) - var(--safe-top) - var(--tab-h) - 60px); }
 }
 
-.auth-hero { text-align: center; margin-bottom: 26px; }
+.auth-hero { text-align: center; margin-bottom: 16px; }
 .auth-logo {
-  width: 72px; height: 72px;
-  border-radius: 20px;
-  margin: 0 auto 16px;
-  box-shadow: 0 10px 34px rgba(225, 6, 0, 0.35);
+  width: 48px; height: 48px;
+  border-radius: 14px;
+  margin: 0 auto 8px;
+  box-shadow: 0 8px 26px rgba(225, 6, 0, 0.35);
 }
 .auth-title {
-  font-size: 32px; font-weight: 800; letter-spacing: -0.03em;
+  font-size: 24px; font-weight: 800; letter-spacing: -0.03em;
   background: linear-gradient(135deg, var(--primary-hover), var(--accent));
   -webkit-background-clip: text; background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-.auth-tagline { color: var(--text-2); font-size: 15px; margin-top: 6px; }
+.auth-tagline { color: var(--text-2); font-size: 13.5px; margin-top: 3px; }
 
 .auth-container { width: 100%; display: flex; flex-direction: column; align-items: center; }
 
 .auth-card {
   width: 100%;
   max-width: 420px;
-  padding: 26px 24px;
+  padding: 16px;
   border-radius: var(--radius-xl);
   text-align: left;
 }
@@ -641,26 +663,26 @@ select.form-control:invalid { color: var(--text-3); }
 .auth-subtitle { color: var(--text-2); font-size: 14px; margin-top: 6px; }
 
 .auth-form { display: flex; flex-direction: column; }
-.auth-form .btn-block { margin-top: 6px; }
+.auth-form .btn-block { margin-top: 4px; }
 
-.auth-footer { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); text-align: center; }
+.auth-footer { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); text-align: center; }
 .auth-footer-text { color: var(--text-3); font-size: 13.5px; line-height: 1.6; }
 .auth-link { color: var(--primary); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 .auth-link:hover { text-decoration: underline; }
 .auth-link .icon { width: 15px; height: 15px; }
 
 .welcome-content { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; }
-.welcome-logo { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-bottom: 26px; }
-.logo-icon { width: 72px; height: 72px; border-radius: 20px; box-shadow: 0 10px 34px rgba(225, 6, 0, 0.35); }
+.welcome-logo { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 10px; }
+.logo-icon { width: 48px; height: 48px; border-radius: 14px; box-shadow: 0 8px 26px rgba(225, 6, 0, 0.35); }
 .welcome-title {
-  font-size: 32px; font-weight: 800; letter-spacing: -0.03em;
+  font-size: 34px; font-weight: 800; letter-spacing: -0.03em;
   background: linear-gradient(135deg, var(--primary-hover), var(--accent));
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
 }
-.welcome-card { padding: 26px 24px; text-align: left; border-radius: var(--radius-xl); }
-.welcome-description { color: var(--text-2); font-size: 15px; line-height: 1.65; margin-bottom: 22px; text-align: center; }
+.welcome-card { padding: 16px; text-align: left; border-radius: var(--radius-xl); }
+.welcome-description { color: var(--text-2); font-size: 14px; line-height: 1.5; margin-bottom: 12px; text-align: center; }
 
-.mobile-input { min-height: 52px; font-size: 16px; }
+.mobile-input { min-height: 48px; font-size: 16px; }
 .mobile-hint { align-items: flex-start; }
 .invite-banner { border-color: rgba(225, 6, 0, 0.25); background: var(--primary-soft); color: #ff8d86; }
 
@@ -771,7 +793,7 @@ select.form-control:invalid { color: var(--text-3); }
 .bet-prediction-row {
   display: flex; align-items: center; gap: 10px;
   font-size: 14px; padding: 8px 12px;
-  background: rgba(23, 23, 31, 0.6);
+  background: rgba(30, 30, 42, 0.5);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
 }
@@ -854,7 +876,7 @@ select.form-control:invalid { color: var(--text-3); }
 @media (min-width: 1100px) { .mobile-race-list { display: grid; grid-template-columns: 1fr 1fr; align-items: start; } }
 
 .mobile-race-card {
-  background: rgba(23, 23, 31, 0.55);
+  background: rgba(30, 30, 42, 0.45);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 15px 16px;
@@ -906,7 +928,7 @@ select.form-control:invalid { color: var(--text-3); }
 .sessions-details .mobile-sessions-grid { display: flex; flex-direction: column; gap: 5px; padding: 4px 0 6px; }
 @media (min-width: 768px) { .sessions-details .mobile-sessions-grid { display: grid; grid-template-columns: 1fr 1fr; } }
 
-.mobile-session-item { background: rgba(7, 7, 11, 0.5); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 11px; }
+.mobile-session-item { background: rgba(12, 12, 19, 0.45); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 11px; }
 .session-type { font-weight: 600; color: var(--text); font-size: 13.5px; }
 .session-date-time { display: flex; flex-direction: column; font-size: 12px; color: var(--text-3); margin-top: 2px; }
 .sessions-details .mobile-session-item { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; }
@@ -1045,7 +1067,7 @@ select.form-control:invalid { color: var(--text-3); }
 .admin-tile {
   display: flex; align-items: center; gap: 14px;
   padding: 16px;
-  background: rgba(23, 23, 31, 0.55);
+  background: rgba(30, 30, 42, 0.45);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   color: var(--text);

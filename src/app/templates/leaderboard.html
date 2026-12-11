@@ -4,7 +4,6 @@
 
 <div class="container">
   <div class="page-header">
-    <a href="{{ url_for('main.index') }}" class="back-button">{{ icons.icon('back') }}</a>
     <h1 class="page-title">{{ icons.icon('trophy', 'page-title-icon') }} Leaderboard — {{ selected_season or current_season or 'Season' }}</h1>
     {% if years %}
     <div class="season-switch">
