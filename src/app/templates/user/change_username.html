@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% import '_icons.html' as icons %}
+{% block content %}
+
+<div class="auth-container">
+  <div class="card auth-card">
+    <h1>{{ icons.icon('user') }} Change Username</h1>
+    <p class="notif-description">Current username: <strong>{{ username }}</strong>. Your bets and history stay attached to your account.</p>
+
+    <form method="POST" action="{{ url_for('main.change_username') }}" class="auth-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label for="new_username">New Username</label>
+        <input
+          type="text"
+          id="new_username"
+          name="new_username"
+          required
+          class="form-control"
+          autocomplete="username"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="current_password">Current Password</label>
+        <input
+          type="password"
+          id="current_password"
+          name="current_password"
+          required
+          class="form-control"
+          autocomplete="current-password"
+        />
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">{{ icons.icon('check') }} Change Username</button>
+      <a href="{{ url_for('main.profile') }}" class="btn btn-secondary btn-block">Cancel</a>
+    </form>
+  </div>
+</div>
+
+{% endblock %}

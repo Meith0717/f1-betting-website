@@ -487,3 +487,34 @@ def test_leaderboard_includes_deleted_users(app, client):
         assert "Deleted User" in history.split("bet-history-item")[0]
         user_service.delete("alive")
         bet_service.save_all({"race_bets": {}, "metadata": {}})
+
+
+def test_rename_user_keeps_uuid_and_bets(app, client):
+    """Username change moves the user doc but keeps the stable id, so resolved
+    bets still score; duplicate names are rejected; session follows the rename."""
+    with app.app_context():
+        user_service.create("old_name", "pw")
+        uid = user_service.id_of("old_name")
+        user_service.create("taken", "pw")
+        bet_service.save_all({"race_bets": {"bahrain_2026:Race": {
+            "status": "resolved", "resolved_at": "2026-03-02T00:00:00+00:00",
+            "user_bets": {uid: _bet(6)}}}, "metadata": {}})
+
+        client.post("/login", data={"username": "old_name", "password": "pw"})
+        # wrong password -> no change
+        r = client.post("/change_username", data={"new_username": "new_name", "current_password": "nope"})
+        assert user_service.id_of("old_name") == uid and user_service.id_of("new_name") is None
+        # taken name -> rejected
+        client.post("/change_username", data={"new_username": "taken", "current_password": "pw"})
+        assert user_service.id_of("old_name") == uid
+        # valid rename
+        r = client.post("/change_username", data={"new_username": "new_name", "current_password": "pw"})
+        assert r.status_code == 302
+        assert user_service.id_of("new_name") == uid  # same stable id
+        assert user_service.get("old_name") is None
+        assert user_service.get_score("new_name") == 6  # bets follow
+        with client.session_transaction() as s:
+            assert s["username"] == "new_name"
+        user_service.delete("new_name")
+        user_service.delete("taken")
+        bet_service.save_all({"race_bets": {}, "metadata": {}})

@@ -52,7 +52,8 @@ def save_subscription():
     if not endpoint.startswith("https://"):
         return jsonify({"success": False, "error": "Endpoint must be an HTTPS URL"}), 400
 
-    if push_manager.add_subscription(username, endpoint, p256dh, auth):
+    device = (data or {}).get("device", "")
+    if push_manager.add_subscription(username, endpoint, p256dh, auth, device):
         return jsonify({"success": True, "message": "Subscription saved", "endpoint": endpoint}), 200
     return jsonify({"success": False, "error": "Failed to save"}), 500
 

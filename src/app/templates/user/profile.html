@@ -45,7 +45,7 @@
     </div>
   </div>
 
-  <!-- Notifications -->
+  <!-- Notifications & Devices -->
   <div class="card profile-section">
     <div class="card-header">
       <h2 class="card-title">{{ icons.icon('bell') }} Notifications</h2>
@@ -55,15 +55,35 @@
       <p class="notif-description">
         Get push alerts for race start, qualifying, and betting deadlines.
       </p>
-      <div class="notif-toggle-row">
-        <div class="notif-toggle-info">
-          <span class="notif-toggle-label" id="notif-toggle-label">Enable push notifications</span>
-          <span class="notif-toggle-hint" id="notif-toggle-hint">You will be asked for browser permission</span>
-        </div>
-        <button id="notif-toggle" class="toggle-switch" role="switch" aria-checked="false" onclick="toggleNotifications()">
-          <span class="toggle-knob"></span>
+      <div id="add-device-section" style="display: none;">
+        <button type="button" class="btn btn-primary btn-block" onclick="addThisDevice()">
+          {{ icons.icon('bell') }} Add this device
         </button>
       </div>
+
+      <div class="device-list-header">
+        <h3 class="card-subtitle">Registered devices</h3>
+        <span class="regular-badge">{{ subscriptions|length }} active</span>
+      </div>
+      {% if subscriptions %}
+      <div class="device-list">
+        {% for sub in subscriptions %}
+        <div class="device-row" id="device-{{ loop.index }}" data-endpoint="{{ sub.endpoint }}">
+          <span class="device-row-icon">{{ icons.icon('bell') }}</span>
+          <div class="device-info">
+            <span class="device-name">{{ sub.get('device') or 'Unknown device' }} <span class="device-this-pill" style="display:none;">This device</span></span>
+            <span class="device-meta">{{ sub.endpoint.split('/')[2] if '://' in sub.endpoint else sub.endpoint }} &middot; since {{ (sub.get('created_at') or '')[:10] }}</span>
+          </div>
+          <button type="button" class="device-remove" title="Remove this device"
+                  onclick="removeDevice('{{ sub.endpoint }}')">{{ icons.icon('trash') }}</button>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="device-empty">
+        <p>No devices registered.<br>Enable push notifications on a device to add it here.</p>
+      </div>
+      {% endif %}
     </div>
   </div>
 
@@ -72,22 +92,80 @@
     <div class="card-header">
       <h2 class="card-title">{{ icons.icon('gear') }} Account Actions</h2>
     </div>
-    <div class="card-content">
-      <div class="profile-actions">
-        <a href="{{ url_for('main.change_password') }}" class="btn btn-secondary">{{ icons.icon('lock') }} Change Password</a>
-        <a href="{{ url_for('main.change_email') }}" class="btn btn-secondary">{{ icons.icon('megaphone') }} Change Email</a>
-        <a href="{{ url_for('main.delete_account') }}" class="btn btn-danger">{{ icons.icon('trash') }} Delete Account</a>
-      </div>
+    <div class="card-content profile-action-list">
+      <a href="{{ url_for('main.change_username') }}" class="profile-action-row">
+        <span class="profile-action-icon">{{ icons.icon('user') }}</span>
+        <span class="profile-action-label">Change Username</span>
+        <span class="profile-action-chevron">{{ icons.icon('back') }}</span>
+      </a>
+      <a href="{{ url_for('main.change_password') }}" class="profile-action-row">
+        <span class="profile-action-icon">{{ icons.icon('lock') }}</span>
+        <span class="profile-action-label">Change Password</span>
+        <span class="profile-action-chevron">{{ icons.icon('back') }}</span>
+      </a>
+      <a href="{{ url_for('main.change_email') }}" class="profile-action-row">
+        <span class="profile-action-icon">{{ icons.icon('megaphone') }}</span>
+        <span class="profile-action-label">Change Email</span>
+        <span class="profile-action-chevron">{{ icons.icon('back') }}</span>
+      </a>
+      <a href="{{ url_for('main.delete_account') }}" class="profile-action-row danger">
+        <span class="profile-action-icon">{{ icons.icon('trash') }}</span>
+        <span class="profile-action-label">Delete Account</span>
+        <span class="profile-action-chevron">{{ icons.icon('back') }}</span>
+      </a>
     </div>
   </div>
 </div>
 
 <script>
+const KNOWN_ENDPOINTS = {{ subscriptions | map(attribute='endpoint') | list | tojson }};
+
+async function currentEndpoint() {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return null;
+    const sub = await reg.pushManager.getSubscription();
+    return sub ? sub.endpoint : null;
+  } catch (e) { return null; }
+}
+
+async function addThisDevice() {
+  await enablePushNotifications('{{ username }}');
+  location.reload();
+}
+
+async function removeDevice(endpoint) {
+  if (!confirm('Remove this device? It will stop receiving notifications.')) return;
+  const token = document.querySelector('meta[name="csrf-token"]').content;
+  try {
+    const r = await fetch('/api/remove-subscription', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+      body: JSON.stringify({ endpoint: endpoint })
+    });
+    if (r.ok) {
+      location.reload();
+    } else {
+      alert('Failed to remove device.');
+    }
+  } catch (e) {
+    alert('Failed to remove device.');
+  }
+}
+
 async function updateNotifUI() {
+  const cur = await currentEndpoint();
+  const addSection = document.getElementById('add-device-section');
+  document.querySelectorAll('.device-row').forEach(function (row) {
+    const pill = row.querySelector('.device-this-pill');
+    if (pill) pill.style.display = (row.dataset.endpoint === cur) ? 'inline-block' : 'none';
+  });
+  if (cur && KNOWN_ENDPOINTS.includes(cur)) {
+    if (addSection) addSection.style.display = 'none';
+  } else {
+    if (addSection) addSection.style.display = 'block';
+  }
   const badge = document.getElementById('notif-status-badge');
-  const toggle = document.getElementById('notif-toggle');
-  const label = document.getElementById('notif-toggle-label');
-  const hint = document.getElementById('notif-toggle-hint');
   if (!badge) return;
 
   const status = await checkNotificationStatus();
@@ -95,45 +173,17 @@ async function updateNotifUI() {
   if (!status.supported) {
     badge.textContent = 'Unsupported';
     badge.className = 'notif-badge notif-off';
-    toggle.disabled = true;
-    hint.textContent = 'Your browser does not support push notifications';
     return;
   }
 
-  if (status.subscribed && status.permission === 'granted') {
+  // Active only when this browser's endpoint is actually registered server-side
+  if (status.permission === 'granted' && cur && KNOWN_ENDPOINTS.includes(cur)) {
     badge.textContent = 'Active';
     badge.className = 'notif-badge notif-on';
-    toggle.classList.add('on');
-    toggle.setAttribute('aria-checked', 'true');
-    label.textContent = 'Push notifications enabled';
-    hint.textContent = 'You will receive race alerts on this device';
   } else {
     badge.textContent = 'Off';
     badge.className = 'notif-badge notif-off';
-    toggle.classList.remove('on');
-    toggle.setAttribute('aria-checked', 'false');
-    label.textContent = 'Enable push notifications';
-    hint.textContent = 'You will be asked for browser permission';
   }
-}
-
-async function toggleNotifications() {
-  const toggle = document.getElementById('notif-toggle');
-  toggle.disabled = true;
-  try {
-    const status = await checkNotificationStatus();
-    if (status.subscribed) {
-      await disablePushNotifications('{{ username }}');
-    } else {
-      await enablePushNotifications('{{ username }}');
-    }
-  } catch (error) {
-    if (error.message !== 'Permission denied by user') {
-      alert('Error: ' + (error.message || 'Please try again.'));
-    }
-  }
-  await updateNotifUI();
-  toggle.disabled = false;
 }
 
 document.addEventListener('DOMContentLoaded', updateNotifUI);

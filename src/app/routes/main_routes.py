@@ -216,11 +216,14 @@ def leaderboard():
 @login_required
 def profile():
     """User profile page."""
+    from ..push_manager import push_manager
+    username = session["username"]
     return render_template(
         "user/profile.html",
-        username=session["username"],
-        is_admin=user_service.is_admin(session["username"]),
+        username=username,
+        is_admin=user_service.is_admin(username),
         users=user_service.load_all(),
+        subscriptions=push_manager.get_user_subscriptions(username),
     )
 
 
@@ -248,6 +251,33 @@ def change_password():
             return redirect(url_for("main.profile"))
 
     return render_template("user/change_password.html", username=session["username"])
+
+
+@main_bp.route("/change_username", methods=["GET", "POST"])
+@login_required
+def change_username():
+    """Handle username change. Bets and history follow automatically via the
+    stable user id."""
+    username = session["username"]
+    if request.method == "POST":
+        current = request.form.get("current_password")
+        new = request.form.get("new_username", "").strip()
+
+        users = user_service.load_all()
+        if not user_service.verify_password(users[username]["password"], current):
+            flash("Current password is incorrect", "error")
+        elif not new:
+            flash("Username is required", "error")
+        elif new != username and new in users:
+            flash("Username already exists", "error")
+        elif not user_service.rename(username, new):
+            flash("Could not change username", "error")
+        else:
+            session["username"] = new
+            flash(f"Username changed to {new}!", "success")
+            return redirect(url_for("main.profile"))
+
+    return render_template("user/change_username.html", username=username)
 
 
 @main_bp.route("/profile/email", methods=["GET", "POST"])

@@ -126,6 +126,21 @@ class UserService:
             self.save_all(users)
         return user
 
+    def rename(self, old: str, new: str) -> bool:
+        """Rename a user (moves the doc to the new key; the stable id inside is
+        unchanged, so bets/archive/logs keep pointing at the same user).
+        Returns False if old is missing or new is taken."""
+        new = (new or "").strip()
+        if not new:
+            return False
+        with store_lock():
+            users = self.load_all()
+            if old not in users or (new != old and new in users):
+                return False
+            users[new] = users.pop(old)
+            self.save_all(users)
+        return True
+
     def update(self, username: str, **fields) -> bool:
         """Update fields on an existing user. Returns False if user not found."""
         with store_lock():

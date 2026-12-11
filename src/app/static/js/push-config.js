@@ -219,11 +219,28 @@ async function unsubscribeFromPush(subscription) {
  * @param {string} username - The current user's username
  * @returns {Promise<Response>} The fetch response
  */
+function detectDeviceLabel() {
+  const ua = navigator.userAgent;
+  let os = 'Unknown OS';
+  if (/iPhone|iPad|iPod/.test(ua)) os = 'iOS';
+  else if (/Android/.test(ua)) os = 'Android';
+  else if (/Macintosh/.test(ua)) os = 'macOS';
+  else if (/Windows/.test(ua)) os = 'Windows';
+  else if (/Linux/.test(ua)) os = 'Linux';
+  let browser = 'Unknown browser';
+  if (/Edg\//.test(ua)) browser = 'Edge';
+  else if (/Chrome\//.test(ua) && !/Edg/.test(ua)) browser = 'Chrome';
+  else if (/Firefox\//.test(ua)) browser = 'Firefox';
+  else if (/Safari\//.test(ua) && !/Chrome/.test(ua)) browser = 'Safari';
+  return os + ' — ' + browser;
+}
+
 async function saveSubscriptionToServer(subscription, username) {
   const jsonSubscription = subscription.toJSON();
 
   const payload = {
     username: username,
+    device: detectDeviceLabel(),
     subscription: jsonSubscription
   };
   

@@ -58,8 +58,11 @@ class PushManager:
         deleted account leaves no name behind in the logs."""
         return self._load().get("users", {}).get(username, {}).get("id") or "unknown"
 
-    def add_subscription(self, username: str, endpoint: str, p256dh: str, auth: str) -> bool:
-        """Add or update a push subscription on the user's document."""
+    def add_subscription(self, username: str, endpoint: str, p256dh: str, auth: str,
+                         device: str = "") -> bool:
+        """Add or update a push subscription on the user's document. `device` is an
+        optional client-supplied label (e.g. "iPhone — Safari"); it is personal data
+        and dies with the account (subscriptions live on the user doc)."""
         try:
             with store_lock():
                 data = self._load()
@@ -70,12 +73,15 @@ class PushManager:
                 if existing:
                     existing["p256dh"] = p256dh
                     existing["auth"] = auth
+                    if device:
+                        existing["device"] = device
                     existing["updated_at"] = timezone_utils.now_iso()
                 else:
                     subs.append({
                         "endpoint": endpoint,
                         "p256dh": p256dh,
                         "auth": auth,
+                        "device": device or "Unknown device",
                         "created_at": timezone_utils.now_iso(),
                         "updated_at": timezone_utils.now_iso(),
                     })
