@@ -294,21 +294,6 @@ h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; }
   flex-shrink: 0;
 }
 
-.season-arrow {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-full);
-  background: var(--surface-2);
-  color: var(--text);
-}
-
-.season-arrow:hover { background: var(--surface-3); text-decoration: none; color: var(--text); }
-.season-arrow.disabled { opacity: 0.35; pointer-events: none; }
-.season-arrow .icon { width: 18px; height: 18px; }
-
 .season-select {
   width: auto;
   padding: 6px 10px;
@@ -356,7 +341,6 @@ h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; }
 .card-subtitle { font-size: 15px; font-weight: 600; color: var(--text-secondary); margin-bottom: 12px; }
 .card-content { padding: 16px 20px 20px; }
 .card-footer { padding: 12px 20px 16px; border-top: 1px solid var(--border); }
-.card-description { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
 .card-value { font-size: 32px; font-weight: 800; color: var(--primary); letter-spacing: -0.03em; }
 
 /* ---------- Buttons ---------- */
@@ -395,9 +379,6 @@ h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; }
 
 .btn-warning { background: var(--warning-soft); color: var(--warning); }
 .btn-warning:hover { background: var(--warning); color: #000; text-decoration: none; }
-
-.btn-notifications { background: var(--surface-3); color: var(--text-secondary); }
-.btn-notifications.enabled { background: var(--success-soft); color: var(--success); }
 
 .btn-outline-dark { background: transparent; border: 1px solid var(--border-strong); color: var(--text); }
 .btn-outline-dark:hover { background: var(--surface-2); text-decoration: none; color: var(--text); }
@@ -499,11 +480,7 @@ select.form-control {
 
 .status-indicator.resolved { background: var(--success-soft); color: var(--success); }
 .status-indicator.closed { background: var(--warning-soft); color: var(--warning); }
-.status-indicator.season-closed { background: rgba(255, 215, 0, 0.12); color: var(--gold); }
 .status-indicator.break { background: var(--surface-3); color: var(--text-secondary); }
-
-.season-state-row .card-content { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.season-state-label { font-size: 15px; font-weight: 600; color: var(--text); display: inline-flex; align-items: center; gap: 8px; }
 
 .points-badge {
   font-size: 12px;
@@ -593,36 +570,9 @@ select.form-control {
 
 /* ---------- Dashboard / overview ---------- */
 .mobile-dashboard-header { margin-bottom: 20px; }
-.user-greeting { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .mobile-page-title { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
-.header-buttons { display: flex; gap: 8px; }
-
-.mobile-card-header-content { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.mobile-card-header-actions { display: flex; gap: 8px; }
-
-.mobile-race-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
-.race-info-item { display: flex; align-items: center; gap: 8px; background: rgba(31, 31, 37, 0.35); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); padding: 10px 12px; border-radius: var(--radius); font-size: 14px; }
-.info-label { color: var(--text-secondary); font-weight: 500; display: flex; align-items: center; gap: 4px; }
-.info-value { color: var(--text); font-weight: 600; }
-.info-icon { color: var(--primary); display: flex; }
-
-.sessions-title { font-size: 14px; font-weight: 700; color: var(--text-secondary); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
-.sessions-list { display: flex; flex-direction: column; gap: 6px; }
-.session-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 14px;
-  background: rgba(31, 31, 37, 0.35);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  border-radius: var(--radius);
-  font-size: 14px;
-}
 .session-type { font-weight: 600; color: var(--text); }
 .session-time { color: var(--text-secondary); font-size: 13px; display: flex; align-items: center; gap: 6px; }
-
-.mobile-timers-container { margin-top: 12px; }
 .mobile-timer-item {
   display: flex;
   align-items: center;
@@ -638,19 +588,12 @@ select.form-control {
 .countdown-active { color: var(--success); }
 .countdown-expired { color: var(--danger); }
 .countdown-loading, .countdown-unavailable { color: var(--text-muted); font-weight: 400; font-size: 14px; }
-
-/* ---------- Active bets ---------- */
-.mobile-bet-list-card { border-radius: var(--radius-lg); }
-.compact-bet-item { padding: 4px 0; }
-.bet-race-header { margin-bottom: 8px; }
 .bet-race-name { font-weight: 700; font-size: 15px; color: var(--text); }
 .bet-predictions-list { display: flex; flex-direction: column; gap: 4px; }
 .bet-prediction-row { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 6px 10px; background: rgba(31, 31, 37, 0.32); border-radius: var(--radius-sm); }
 .prediction-position { color: var(--text-muted); font-weight: 600; font-size: 12px; min-width: 42px; }
 .prediction-driver { font-weight: 600; color: var(--text); }
 .team-info { color: var(--text-muted); font-weight: 400; font-size: 12px; }
-.bet-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
-.bet-timestamp { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; }
 .bet-actions { display: flex; gap: 8px; }
 .bet-history-item { padding: 10px 0; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
 .bet-history-item:last-of-type { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
@@ -662,7 +605,6 @@ select.form-control {
 .stat-card { text-align: center; padding: 16px 12px; margin-bottom: 0; }
 .stat-card .card-title { font-size: 13px; justify-content: center; }
 .stat-card .card-content { padding: 8px 4px 12px; }
-.stat-link { font-size: 13px; }
 
 /* ---------- Leaderboard ---------- */
 .mobile-leaderboard { display: flex; flex-direction: column; }
@@ -788,8 +730,7 @@ select.form-control {
 .mobile-sessions-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; margin-top: 8px; }
 .mobile-session-item { background: rgba(13, 13, 15, 0.4); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; }
 .session-date-time { display: flex; flex-direction: column; font-size: 12px; color: var(--text-muted); }
-.session-date { font-weight: 600; color: var(--text-secondary); }
-.no-races-message, .no-bets, .no-logs, .no-sessions { text-align: center; padding: 32px 16px; color: var(--text-muted); font-size: 14px; }
+.session-date { font-weight: 600; color: var(--text-secondary); }.no-races-message, .no-bets { text-align: center; padding: 32px 16px; color: var(--text-muted); font-size: 14px; }
 
 /* ---------- Betting dashboard ---------- */
 .race-bet-section { margin-bottom: 20px; padding-bottom: 4px; }
@@ -797,14 +738,8 @@ select.form-control {
 .race-bet-header { margin-bottom: 12px; }
 .race-title { font-size: 17px; font-weight: 700; color: var(--text); }
 .race-meta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; }
-.compact-bets-list { display: flex; flex-direction: column; gap: 8px; }
-.compact-bet-item.current-user { border-color: var(--primary); }
 .bet-user-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-.bet-username { font-weight: 700; font-size: 14px; color: var(--text); }
-.resolve-buttons-group { display: flex; gap: 6px; }
-.resolve-form, .inline-form, .action-form, .cancel-form, .reactivate-form { display: inline; }
-.mobile-actual-results { margin-top: 10px; padding: 10px 12px; background: var(--success-soft); border-radius: var(--radius-sm); font-size: 13px; }
-.results-header { font-weight: 700; color: var(--success); margin-bottom: 4px; }
+.bet-username { font-weight: 700; font-size: 14px; color: var(--text); }.inline-form, .action-form, .cancel-form { display: inline; }
 
 /* ---------- Bet form ---------- */
 .bet-form-compact { border-radius: var(--radius-lg); }
@@ -817,33 +752,102 @@ select.form-control {
 
 /* ---------- Profile ---------- */
 .profile-section { border-radius: var(--radius-lg); }
-.profile-info-grid { display: flex; flex-direction: column; gap: 14px; }
-.profile-info-item { display: flex; align-items: center; justify-content: space-between; font-size: 14px; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.profile-info-grid { display: flex; flex-direction: column; gap: 0; }
+.profile-info-item { display: flex; align-items: center; justify-content: space-between; font-size: 13px; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); }
 .profile-info-item:last-child { border-bottom: none; }
 .profile-info-item strong { color: var(--text-secondary); font-weight: 500; }
 .profile-info-item span { font-weight: 600; display: flex; align-items: center; gap: 6px; }
-.profile-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.device-list-header { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 8px; }
+.device-list-header .card-subtitle { font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin: 0; }
 
-/* ---------- Admin ---------- */
-.admin-section, .info-box, .mobile-info-box, .mobile-admin-section { border-radius: var(--radius-lg); margin-bottom: 16px; }
+#add-device-section { margin-top: 10px; }
+.device-this-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+}
+
+.device-list { display: flex; flex-direction: column; gap: 8px; }
+.device-row-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px; height: 32px;
+  border-radius: var(--radius-full);
+  background: var(--surface-3);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.device-row-icon .icon { width: 15px; height: 15px; }
+.device-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.device-info { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; }
+.device-name { font-size: 14px; font-weight: 600; color: var(--text); }
+.device-meta { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.device-remove {
+  display: flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; flex-shrink: 0;
+  border: none; border-radius: var(--radius-full);
+  background: transparent; color: var(--text-muted); cursor: pointer;
+  transition: all var(--transition);
+}
+.device-remove:hover { background: var(--primary-soft); color: var(--primary); }
+.device-remove .icon { width: 16px; height: 16px; }
+.device-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 0 10px; text-align: center; color: var(--text-muted); font-size: 13px; }
+
+.profile-action-list { display: flex; flex-direction: column; }
+.profile-action-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+.profile-action-row:last-child { border-bottom: none; padding-bottom: 4px; }
+.profile-action-row:first-child { padding-top: 4px; }
+.profile-action-row:hover { text-decoration: none; color: var(--text); background: var(--surface-2); border-radius: var(--radius); }
+.profile-action-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  background: var(--surface-3);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.profile-action-icon .icon { width: 18px; height: 18px; }
+.profile-action-label { flex: 1; min-width: 0; }
+.profile-action-chevron { color: var(--text-muted); transform: scaleX(-1); display: flex; }
+.profile-action-chevron .icon { width: 18px; height: 18px; }
+.profile-action-row.danger .profile-action-icon { background: var(--primary-soft); color: var(--primary); }
+.profile-action-row.danger .profile-action-label { color: var(--primary); }/* ---------- Admin ---------- */
+.admin-section, .mobile-admin-section { border-radius: var(--radius-lg); margin-bottom: 16px; }
 .admin-actions, .mobile-admin-actions { display: flex; flex-direction: column; gap: 10px; }
-.admin-header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
-.data-action-card { padding: 16px 20px; }
-.user-table { width: 100%; font-size: 14px; border-collapse: collapse; }
-.user-table th { text-align: left; padding: 10px 12px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); border-bottom: 1px solid var(--border); }
-.user-table td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-.user-table tr:last-child td { border-bottom: none; }
 .action-cell { display: flex; gap: 6px; flex-wrap: wrap; }
 .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-/* Admin hub menu link-cards */
-.admin-menu-card { display: block; color: var(--text); text-decoration: none; }
-.admin-menu-card:hover { border-color: var(--border-strong); color: var(--text); }
 
 /* Active Events card (admin dashboard) */
 .event-type-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(31, 31, 37, 0.4); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 3px 10px; font-size: 12px; font-weight: 600; color: var(--text); }
 .event-when { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--accent); }
 .event-id { font-size: 11px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50%; }
-.log-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 
 /* ---------- Legal / help content ---------- */
 .legal-content h1, .legal-content h2, .legal-content h3 { color: var(--text); }
@@ -863,27 +867,13 @@ hr.my-4 { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
 .table-light th { background: var(--surface-2); }
 .table-info td { background: var(--primary-soft); font-weight: 600; }
 
-/* ---------- Footer ---------- */
-.app-footer {
-  margin-top: 40px;
-  padding: 20px 0 calc(20px + var(--safe-bottom));
-  border-top: 1px solid var(--border);
-  text-align: center;
-}
-@media (min-width: 768px) { .app-footer { padding-bottom: 20px; } }
-.footer-content { display: flex; justify-content: center; }
-.footer-link { color: var(--text-muted); font-size: 13px; font-weight: 500; }
-.footer-link:hover { color: var(--text); text-decoration: none; }
-
 /* ---------- Icons ---------- */
 .icon { width: 1.2em; height: 1.2em; vertical-align: -0.2em; flex-shrink: 0; }
 .nav-icon .icon { width: 20px; height: 20px; }
 
 /* ---------- Utilities ---------- */
 .mb-16 { margin-bottom: 16px; }
-.mb-8 { margin-bottom: 8px; }
 .mb-4 { margin-bottom: 16px; }
-.mt-6 { margin-top: 6px; }
 .mt-2 { margin-top: 8px; }
 .mt-3 { margin-top: 12px; }
 .mt-4 { margin-top: 16px; }
@@ -891,8 +881,6 @@ hr.my-4 { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
 .p-32 { padding: 32px; }
 .text-muted { color: var(--text-muted); }
 .text-small { font-size: 13px; }
-.float-right { float: right; }
-.text-success { color: var(--success); font-weight: 600; }
 .small { font-size: 13px; }
 
 /*****************************
@@ -995,47 +983,6 @@ hr.my-4 { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
 .notif-badge.notif-off { background: var(--surface-3); color: var(--text-muted); }
 
 .notif-description { font-size: 14px; color: var(--text-secondary); margin-bottom: 16px; }
-
-.notif-toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.notif-toggle-info { display: flex; flex-direction: column; gap: 2px; }
-.notif-toggle-label { font-size: 15px; font-weight: 600; color: var(--text); }
-.notif-toggle-hint { font-size: 13px; color: var(--text-muted); }
-
-.toggle-switch {
-  position: relative;
-  width: 52px;
-  height: 30px;
-  border-radius: var(--radius-full);
-  border: none;
-  background: var(--surface-3);
-  cursor: pointer;
-  transition: background var(--transition);
-  flex-shrink: 0;
-  padding: 0;
-}
-
-.toggle-switch.on { background: var(--success); }
-.toggle-switch:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.toggle-knob {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-full);
-  background: #fff;
-  transition: transform var(--transition);
-  box-shadow: var(--shadow-sm);
-}
-
-.toggle-switch.on .toggle-knob { transform: translateX(22px); }
 
 .next-race-title-row {
   display: flex;
@@ -1162,67 +1109,6 @@ hr.my-4 { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
 .danger-zone { border-color: rgba(255, 82, 82, 0.3); }
 .danger-zone .card-title .icon { color: var(--danger); }
 
-.danger-zone-compact {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.danger-zone-label {
-  font-size: 14px;
-  color: var(--text-secondary);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.danger-zone-label .icon { color: var(--danger); }
-
-/*****************************
-* Device list (profile notifications)
-*****************************/
-.device-list { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 16px; }
-.device-list-title { font-size: 14px; font-weight: 700; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
-.device-list-title .icon { color: var(--primary); }
-.device-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  background: rgba(31, 31, 37, 0.35);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  margin-bottom: 8px;
-}
-.device-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.device-endpoint { font-size: 12px; color: var(--text); font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.device-meta { font-size: 11px; color: var(--text-muted); }
-
-/*****************************
-* Compact bet chips (one line per bet)
-*****************************/
-.bet-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.bet-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-  background: rgba(31, 31, 37, 0.4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-full);
-  padding: 5px 10px;
-}
-.bet-chip-pos { color: var(--primary); font-weight: 800; font-size: 12px; display: flex; align-items: center; }
-.bet-chip-pos .icon { width: 13px; height: 13px; }
-.bet-chip .team-info { color: var(--text-muted); font-weight: 400; font-size: 11px; }
-.bet-chip .points-badge { font-size: 11px; }
-
 /*****************************
 * Bet row: actual result + points right-aligned
 *****************************/
@@ -1231,7 +1117,6 @@ hr.my-4 { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
 .actual-result { font-size: 13px; font-weight: 600; color: var(--success); }
 .actual-result .team-info { color: var(--text-muted); font-weight: 400; font-size: 11px; }
 .points-badge.points-hit { outline: 1px solid var(--success); }
-
 
 .bet-prediction-row .prediction-driver { flex: 1; min-width: 0; }
 .bet-prediction-row .row-right { margin-left: auto; flex-shrink: 0; }
@@ -1259,8 +1144,6 @@ hr.my-4 { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
   margin-top: 10px;
 }
 .waiting-note .icon { width: 14px; height: 14px; }
-
-.waiting-compact { margin-top: 0; font-size: 12px; gap: 4px; }
 
 .waiting-icon { display: inline-flex; color: var(--warning); flex-shrink: 0; }
 .waiting-icon .icon { width: 15px; height: 15px; }
