@@ -6,39 +6,37 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
     <title>{% block title %}F1 Betting Platform{% endblock %}</title>
-    
+
     <!-- PWA Configuration -->
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
     <meta name="theme-color" content="#e10600">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    
+
     <!-- Icons -->
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/icon-32x32.png') }}">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='icons/icon-16x16.png') }}">
-    
+
     <link
       rel="stylesheet"
       href="{{ url_for('static', filename='css/mobile-styles.css', v=config['STATIC_VERSION']) }}"
     />
-    
+
     <!-- PWA Install Prompt -->
     <script src="{{ url_for('static', filename='js/pwa-install.js', v=config['STATIC_VERSION']) }}" defer></script>
-    
+
     <!-- Push Notifications -->
     <script src="{{ url_for('static', filename='js/push-config.js', v=config['STATIC_VERSION']) }}" defer></script>
 
     <!-- Browser-local session times -->
     <script src="{{ url_for('static', filename='js/local-times.js', v=config['STATIC_VERSION']) }}" defer></script>
   </head>
-  <body>
+  <body class="{% if 'username' in session %}has-tabbar{% endif %}">
     <!-- Service Worker Registration -->
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', function() {
-          // Register service worker at /sw.js with scope /
-          // Flask serves /sw.js from static/sw.js
           navigator.serviceWorker.register('/sw.js', { scope: '/' })
             .then(function(registration) {
               console.log('ServiceWorker registration successful with scope:', registration.scope);
@@ -48,126 +46,129 @@
         });
       }
     </script>
-    <nav class="mobile-nav">
-      <div class="nav-content">
-        <div class="nav-left">
-          <img src="{{ url_for('static', filename='icons/icon-128x128.png') }}" alt="F1 Betting logo" class="nav-logo" width="28" height="28" />
-          <span class="nav-title">F1 Betting</span>
-        </div>
-        <button class="menu-button" onclick="toggleMobileMenu()" aria-label="Toggle menu">{{ icons.icon('list') }}</button>
-        <div class="nav-right">
-          {% if 'username' in session %}
-          <a href="{{ url_for('main.index') }}" class="nav-link {% if request.endpoint == 'main.index' %}active{% endif %}" title="Home">
-            <span class="nav-icon">{{ icons.icon('home') }}</span>
-            <span class="nav-text">Home</span>
+
+    <!-- Top bar: brand + primary nav (desktop) / menu sheet (mobile) -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="{{ url_for('main.index') }}" class="brand">
+          <img src="{{ url_for('static', filename='icons/icon-128x128.png') }}" alt="F1 Betting logo" class="brand-logo" width="32" height="32" />
+          <span class="brand-name">F1 Betting</span>
+        </a>
+
+        {% if 'username' in session %}
+        <nav class="nav-links" aria-label="Primary">
+          <a href="{{ url_for('main.index') }}" class="nav-link {% if request.endpoint == 'main.index' %}active{% endif %}">
+            {{ icons.icon('home') }}<span>Home</span>
           </a>
-          <a href="{{ url_for('main.races') }}" class="nav-link {% if request.endpoint == 'main.races' %}active{% endif %}" title="Races">
-            <span class="nav-icon">{{ icons.icon('calendar') }}</span>
-            <span class="nav-text">Races</span>
+          <a href="{{ url_for('main.races') }}" class="nav-link {% if request.endpoint == 'main.races' %}active{% endif %}">
+            {{ icons.icon('calendar') }}<span>Races</span>
           </a>
-          <a href="{{ url_for('betting.betting_dashboard') }}" class="nav-link {% if request.endpoint == 'betting.betting_dashboard' %}active{% endif %}" title="Betting">
-            <span class="nav-icon">{{ icons.icon('money') }}</span>
-            <span class="nav-text">Betting</span>
+          <a href="{{ url_for('betting.betting_dashboard') }}" class="nav-link {% if request.endpoint == 'betting.betting_dashboard' %}active{% endif %}">
+            {{ icons.icon('money') }}<span>My Bets</span>
           </a>
-          <a href="{{ url_for('main.leaderboard') }}" class="nav-link {% if request.endpoint == 'main.leaderboard' %}active{% endif %}" title="Leaderboard">
-            <span class="nav-icon">{{ icons.icon('trophy') }}</span>
-            <span class="nav-text">Leaderboard</span>
+          <a href="{{ url_for('main.leaderboard') }}" class="nav-link {% if request.endpoint == 'main.leaderboard' %}active{% endif %}">
+            {{ icons.icon('trophy') }}<span>Leaderboard</span>
           </a>
-          <a href="{{ url_for('main.profile') }}" class="nav-link {% if request.endpoint == 'main.profile' %}active{% endif %}" title="Profile">
-            <span class="nav-icon">{{ icons.icon('user') }}</span>
-            <span class="nav-text">Profile</span>
+          <a href="{{ url_for('main.profile') }}" class="nav-link {% if request.endpoint == 'main.profile' %}active{% endif %}">
+            {{ icons.icon('user') }}<span>Profile</span>
           </a>
-          <a href="{{ url_for('auth.logout') }}" class="nav-link" title="Logout">
-            <span class="nav-icon">{{ icons.icon('logout') }}</span>
-            <span class="nav-text">Logout</span>
-          </a>
-          {% else %}
-          <!-- Show login when no user is logged in (registration is invite-only) -->
-          <a href="{{ url_for('main.index') }}" class="nav-link login-link {% if request.endpoint == 'main.index' %}active{% endif %}" title="Login">
-            <span class="nav-icon">{{ icons.icon('key') }}</span>
-            <span class="nav-text">Login</span>
+        </nav>
+
+        <div class="nav-actions">
+          {% if is_admin %}
+          <a href="{{ url_for('admin.admin_dashboard') }}" class="icon-btn {% if request.endpoint and request.endpoint.startswith('admin.') %}active{% endif %}" title="Admin dashboard">
+            {{ icons.icon('crown') }}
           </a>
           {% endif %}
-          <a href="{{ url_for('main.legal_notice') }}" class="nav-link {% if request.endpoint == 'main.legal_notice' %}active{% endif %}" title="Legal Notice & Terms">
-            <span class="nav-icon">{{ icons.icon('scale') }}</span>
-            <span class="nav-text">Legal Notice</span>
+          <a href="{{ url_for('main.legal_notice') }}" class="icon-btn {% if request.endpoint == 'main.legal_notice' %}active{% endif %}" title="Legal notice">
+            {{ icons.icon('scale') }}
           </a>
+          <a href="{{ url_for('auth.logout') }}" class="icon-btn" title="Logout">
+            {{ icons.icon('logout') }}
+          </a>
+          <button class="menu-btn" onclick="toggleMenu()" aria-label="Open menu" aria-expanded="false" id="menu-btn">
+            {{ icons.icon('list') }}
+          </button>
         </div>
+
+        <!-- Mobile menu sheet (secondary links) -->
+        <nav class="menu-sheet" id="menu-sheet" aria-label="Menu">
+          {% if is_admin %}
+          <a href="{{ url_for('admin.admin_dashboard') }}" class="nav-link {% if request.endpoint and request.endpoint.startswith('admin.') %}active{% endif %}">
+            {{ icons.icon('crown') }}<span>Admin</span>
+          </a>
+          {% endif %}
+          <a href="{{ url_for('main.legal_notice') }}" class="nav-link {% if request.endpoint == 'main.legal_notice' %}active{% endif %}">
+            {{ icons.icon('scale') }}<span>Legal Notice</span>
+          </a>
+          <a href="{{ url_for('auth.logout') }}" class="nav-link">
+            {{ icons.icon('logout') }}<span>Logout</span>
+          </a>
+        </nav>
+        {% else %}
+        <div class="nav-actions">
+          <a href="{{ url_for('main.legal_notice') }}" class="icon-btn" title="Legal notice">{{ icons.icon('scale') }}</a>
+          <a href="{{ url_for('main.index') }}" class="icon-btn {% if request.endpoint == 'main.index' %}active{% endif %}" title="Login">{{ icons.icon('key') }}</a>
+          <button class="menu-btn" onclick="toggleMenu()" aria-label="Open menu" aria-expanded="false" id="menu-btn">
+            {{ icons.icon('list') }}
+          </button>
+        </div>
+        <nav class="menu-sheet" id="menu-sheet" aria-label="Menu">
+          <a href="{{ url_for('main.index') }}" class="nav-link {% if request.endpoint == 'main.index' %}active{% endif %}">
+            {{ icons.icon('key') }}<span>Login</span>
+          </a>
+          <a href="{{ url_for('main.legal_notice') }}" class="nav-link">{{ icons.icon('scale') }}<span>Legal Notice</span></a>
+        </nav>
+        {% endif %}
       </div>
-    </nav>
+    </header>
 
     <script>
-    function toggleMobileMenu() {
-      const navRight = document.querySelector('.nav-right');
-      const menuButton = document.querySelector('.menu-button');
-      const nav = document.querySelector('.mobile-nav');
-      
-      navRight.classList.toggle('mobile-menu');
-      menuButton.classList.toggle('active');
-      nav.classList.toggle('menu-open');
-      
-      // Prevent body scroll when mobile menu is open
-      if (navRight.classList.contains('mobile-menu')) {
-        document.body.style.overflow = 'hidden';
-      } else {
-        document.body.style.overflow = '';
-      }
+    function toggleMenu() {
+      const sheet = document.getElementById('menu-sheet');
+      const btn = document.getElementById('menu-btn');
+      const open = sheet.classList.toggle('open');
+      btn.classList.toggle('open', open);
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
-
-    // Close mobile menu when clicking outside
+    function closeMenu() {
+      const sheet = document.getElementById('menu-sheet');
+      const btn = document.getElementById('menu-btn');
+      if (!sheet || !sheet.classList.contains('open')) return;
+      sheet.classList.remove('open');
+      btn.classList.remove('open');
+      btn.setAttribute('aria-expanded', 'false');
+    }
     document.addEventListener('click', function(event) {
-      const nav = document.querySelector('.mobile-nav');
-      const menuButton = document.querySelector('.menu-button');
-      const navRight = document.querySelector('.nav-right');
-      
-      if (!nav.contains(event.target) && !menuButton.contains(event.target) && navRight.classList.contains('mobile-menu')) {
-        navRight.classList.remove('mobile-menu');
-        menuButton.classList.remove('active');
-        nav.classList.remove('menu-open');
-        document.body.style.overflow = '';
-      }
+      const sheet = document.getElementById('menu-sheet');
+      if (!sheet) return;
+      if (!sheet.contains(event.target) && !document.getElementById('menu-btn').contains(event.target)) closeMenu();
     });
-    
-    // Close mobile menu when clicking on a nav link
+    document.addEventListener('keydown', function(event) { if (event.key === 'Escape') closeMenu(); });
     document.addEventListener('DOMContentLoaded', function() {
-      const navLinks = document.querySelectorAll('.nav-link');
-      navLinks.forEach(link => {
-        link.addEventListener('click', function() {
-          const navRight = document.querySelector('.nav-right');
-          const menuButton = document.querySelector('.menu-button');
-          const nav = document.querySelector('.mobile-nav');
-          navRight.classList.remove('mobile-menu');
-          menuButton.classList.remove('active');
-          nav.classList.remove('menu-open');
-          document.body.style.overflow = '';
-        });
-      });
-    });
-    
-    // Add touch-friendly hover effects
-    document.addEventListener('DOMContentLoaded', function() {
-      const navLinks = document.querySelectorAll('.nav-link');
-      navLinks.forEach(link => {
-        link.addEventListener('touchstart', function() {
-          this.classList.add('touch-active');
-        });
-        link.addEventListener('touchend', function() {
-          this.classList.remove('touch-active');
-        });
+      document.querySelectorAll('#menu-sheet .nav-link').forEach(function(link) {
+        link.addEventListener('click', closeMenu);
       });
     });
     </script>
 
-    <div class="main-container container">
-      {% with messages = get_flashed_messages(with_categories=true) %} {% if
-      messages %} {% for category, message in messages %}
-      <div class="flash-message flash-{{ category }}">{{ message }}</div>
-      {% endfor %} {% endif %} {% endwith %} {% block content %}{% endblock %}
-    </div>
-    
+    <main class="main-container container">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+      {% set flash_icons = {'success': 'check', 'error': 'cross', 'warning': 'alert', 'info': 'info'} %}
+      {% for category, message in messages %}
+      <div class="flash-message flash-{{ category }}" role="status">
+        {{ icons.icon(flash_icons.get(category, 'info')) }}<span>{{ message }}</span>
+      </div>
+      {% endfor %}
+      {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+
     <!-- Bottom tab bar (mobile app navigation) -->
     {% if 'username' in session %}
-    <nav class="tab-bar">
+    <nav class="tab-bar" aria-label="Primary">
       <a href="{{ url_for('main.index') }}" class="tab-bar-item {% if request.endpoint == 'main.index' %}active{% endif %}">
         {{ icons.icon('home') }}<span>Home</span>
       </a>
@@ -175,7 +176,10 @@
         {{ icons.icon('calendar') }}<span>Races</span>
       </a>
       <a href="{{ url_for('betting.betting_dashboard') }}" class="tab-bar-item {% if request.endpoint == 'betting.betting_dashboard' %}active{% endif %}">
-        {{ icons.icon('money') }}<span>My Bets</span>
+        {{ icons.icon('money') }}<span>Bets</span>
+      </a>
+      <a href="{{ url_for('main.leaderboard') }}" class="tab-bar-item {% if request.endpoint == 'main.leaderboard' %}active{% endif %}">
+        {{ icons.icon('trophy') }}<span>Board</span>
       </a>
       <a href="{{ url_for('main.profile') }}" class="tab-bar-item {% if request.endpoint == 'main.profile' %}active{% endif %}">
         {{ icons.icon('user') }}<span>Profile</span>

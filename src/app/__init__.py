@@ -81,6 +81,14 @@ def create_app():
     # Make csrf_token() available in all templates
     app.jinja_env.globals["csrf_token"] = generate_csrf_token
 
+    # is_admin for the base template's admin nav link (session-derived)
+    @app.context_processor
+    def inject_is_admin():
+        from flask import session
+        from .services import user_service
+        username = session.get("username")
+        return {"is_admin": bool(username) and user_service.is_admin(username)}
+
     # Custom Jinja filters
     @app.template_filter("date_fmt")
     def date_fmt(value, fmt="%d.%m.%Y"):

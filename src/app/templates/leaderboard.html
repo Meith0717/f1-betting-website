@@ -53,6 +53,7 @@
             <span class="rank-medal">{{ icons.icon('trophy') }}</span>
             {% endif %}
           </div>
+          <span class="avatar" aria-hidden="true">{{ name[0]|upper }}</span>
           <div class="leaderboard-user">
             <span class="username">{{ name }}</span>
             {% if name == username %}<span class="you-badge">(You)</span>{% endif %}

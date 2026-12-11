@@ -2,80 +2,80 @@
 {% import '_icons.html' as icons %}
 {% block content %}
 
-<div class="auth-container">
-  <div class="card auth-card">
-    <div class="auth-header">
-      <h1 class="auth-title">{{ icons.icon('user') }} Create Account</h1>
-      <p class="auth-subtitle">Join the F1 betting community</p>
-    </div>
+<div class="auth-wrap">
+  <div class="auth-container">
+    <div class="card auth-card">
+      <div class="auth-header">
+        <h1 class="auth-title">{{ icons.icon('user') }} Create Account</h1>
+        <p class="auth-subtitle">Join the F1 betting community</p>
+      </div>
 
-    {% if invite_token %}
-    <p class="form-hint mobile-hint invite-banner">
-      {{ icons.icon('megaphone') }} You were invited — this link works once and expires after 24 hours.
-    </p>
-    {% endif %}
-
-    {% if invitation_only %}
-    <p class="form-hint mobile-hint">
-      {{ icons.icon('lock') }} Registration is invitation only. Ask an administrator for an invite link.
-    </p>
-    {% else %}
-    <form method="POST" action="{{ url_for('auth.register') }}" class="auth-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       {% if invite_token %}
-      <input type="hidden" name="invite" value="{{ invite_token }}" />
-      {% endif %}
-      <div class="form-group">
-        <label for="username" class="form-label">Username</label>
-        <input
-          type="text"
-          id="username"
-          name="username"
-          required
-          placeholder="Choose a username"
-          class="form-control mobile-input"
-        />
-      </div>
-
-      <div class="form-group">
-        <label for="password" class="form-label">Password</label>
-        <input
-          type="password"
-          id="password"
-          name="password"
-          required
-          placeholder="Create a password"
-          class="form-control mobile-input"
-        />
-      </div>
-
-      <div class="form-group">
-        <label for="email" class="form-label">Email (optional)</label>
-        <input
-          type="email"
-          id="email"
-          name="email"
-          placeholder="For account recovery (password reset, deletion)"
-          class="form-control mobile-input"
-        />
-      </div>
-
-      <button type="submit" class="btn btn-primary btn-block btn-large">
-        {{ icons.icon('user') }} Create Account
-      </button>
-    </form>
-    {% endif %}
-
-    <div class="auth-footer">
-      <p class="auth-footer-text">Already have an account?
-        <a href="{{ url_for('main.index') }}" class="auth-link">
-          {{ icons.icon('key') }} Sign in
-        </a>
+      <p class="form-hint mobile-hint invite-banner">
+        {{ icons.icon('megaphone') }} You were invited — this link works once and expires after 24 hours.
       </p>
+      {% endif %}
+
+      {% if invitation_only %}
+      <p class="form-hint mobile-hint">
+        {{ icons.icon('lock') }} Registration is invitation only. Ask an administrator for an invite link.
+      </p>
+      {% else %}
+      <form method="POST" action="{{ url_for('auth.register') }}" class="auth-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if invite_token %}
+        <input type="hidden" name="invite" value="{{ invite_token }}" />
+        {% endif %}
+        <div class="form-group">
+          <label for="username" class="form-label">Username</label>
+          <input
+            type="text"
+            id="username"
+            name="username"
+            required
+            placeholder="Choose a username"
+            class="form-control mobile-input"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="password" class="form-label">Password</label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            required
+            placeholder="Create a password"
+            class="form-control mobile-input"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="email" class="form-label">Email (optional)</label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            placeholder="For account recovery (password reset, deletion)"
+            class="form-control mobile-input"
+          />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block btn-large">
+          {{ icons.icon('user') }} Create Account
+        </button>
+      </form>
+      {% endif %}
+
+      <div class="auth-footer">
+        <p class="auth-footer-text">Already have an account?
+          <a href="{{ url_for('main.index') }}" class="auth-link">
+            {{ icons.icon('key') }} Sign in
+          </a>
+        </p>
+      </div>
     </div>
   </div>
 </div>
-
-<link rel="stylesheet" href="{{ url_for('static', filename='css/auth-styles.css', v=config['STATIC_VERSION']) }}" />
 
 {% endblock %}

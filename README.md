@@ -180,7 +180,7 @@ Race schedule, drivers and results come from the free, open-source **Jolpica F1 
 | GET | `/admin/logs/<name>` | Raw log file (`app`/`events`) as text/plain, opens in a new tab | admin |
 | GET | `/invite/<token>` | Invite link entry — forwards to registration | public |
 | GET/POST | `/register` | Registration via `?invite=` token (invitation only; the very first user can register openly and becomes admin) | public |
-| GET | `/help`, `/legal-notice` | Help & legal notice (linked in the burger menu) | public |
+| GET | `/legal-notice` | Legal notice (linked in the top bar / menu sheet) | public |
 | GET | `/api/vapid-public-key` | VAPID public key | public |
 | POST | `/api/save-subscription`, `/api/remove-subscription`, `/api/remove-all-subscriptions` | Push subscription management (with device name) | login |
 | GET | `/api/my-subscriptions` | List own subscriptions | login |

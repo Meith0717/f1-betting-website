@@ -31,55 +31,40 @@
   </div>
 
 
-  <!-- Sub-page table -->
-  <div class="card admin-section">
-    <div class="card-header">
-      <h2 class="card-title">{{ icons.icon('gear') }} Admin Sections</h2>
-    </div>
-    <div class="card-content">
-      <div class="table-responsive">
-        <table class="table table-bordered">
-          <tbody>
-            <tr>
-              <td>
-                <strong>{{ icons.icon('calendar') }} Races & Data</strong><br>
-                <span class="text-muted text-small">{{ races|length }} races · update schedule/drivers, cancel or reactivate</span>
-              </td>
-              <td class="text-center" style="white-space: nowrap;">
-                <a href="{{ url_for('admin.admin_races') }}" class="btn btn-primary btn-small">{{ icons.icon('chevron') }} Open</a>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <strong>{{ icons.icon('user') }} Users & Security</strong><br>
-                <span class="text-muted text-small">{{ users|length }} users · promote/demote, delete, invite links</span>
-              </td>
-              <td class="text-center" style="white-space: nowrap;">
-                <a href="{{ url_for('admin.admin_users') }}" class="btn btn-primary btn-small">{{ icons.icon('chevron') }} Open</a>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <strong>{{ icons.icon('gear') }} System</strong><br>
-                <span class="text-muted text-small">{{ active_event_count }} active events · app/event logs</span>
-              </td>
-              <td class="text-center" style="white-space: nowrap;">
-                <a href="{{ url_for('admin.admin_system') }}" class="btn btn-primary btn-small">{{ icons.icon('chevron') }} Open</a>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <strong>{{ icons.icon('megaphone') }} Mail Server</strong><br>
-                <span class="text-muted text-small">SMTP settings for no-reply emails · test send</span>
-              </td>
-              <td class="text-center" style="white-space: nowrap;">
-                <a href="{{ url_for('admin.admin_mail') }}" class="btn btn-primary btn-small">{{ icons.icon('chevron') }} Open</a>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+  <!-- Sub-page tiles -->
+  <div class="admin-grid">
+    <a href="{{ url_for('admin.admin_races') }}" class="admin-tile">
+      <span class="admin-tile-icon">{{ icons.icon('calendar') }}</span>
+      <span class="admin-tile-text">
+        <span class="admin-tile-title">Races &amp; Data</span>
+        <span class="admin-tile-desc">{{ races|length }} races · schedule/drivers, cancel or reactivate, season switch</span>
+      </span>
+      <span class="admin-tile-chevron">{{ icons.icon('back') }}</span>
+    </a>
+    <a href="{{ url_for('admin.admin_users') }}" class="admin-tile">
+      <span class="admin-tile-icon">{{ icons.icon('user') }}</span>
+      <span class="admin-tile-text">
+        <span class="admin-tile-title">Users &amp; Security</span>
+        <span class="admin-tile-desc">{{ users|length }} users · promote/demote, delete, invite links</span>
+      </span>
+      <span class="admin-tile-chevron">{{ icons.icon('back') }}</span>
+    </a>
+    <a href="{{ url_for('admin.admin_system') }}" class="admin-tile">
+      <span class="admin-tile-icon">{{ icons.icon('gear') }}</span>
+      <span class="admin-tile-text">
+        <span class="admin-tile-title">System</span>
+        <span class="admin-tile-desc">{{ active_event_count }} active events · app/event logs</span>
+      </span>
+      <span class="admin-tile-chevron">{{ icons.icon('back') }}</span>
+    </a>
+    <a href="{{ url_for('admin.admin_mail') }}" class="admin-tile">
+      <span class="admin-tile-icon">{{ icons.icon('megaphone') }}</span>
+      <span class="admin-tile-text">
+        <span class="admin-tile-title">Mail Server</span>
+        <span class="admin-tile-desc">SMTP settings for no-reply emails · test send</span>
+      </span>
+      <span class="admin-tile-chevron">{{ icons.icon('back') }}</span>
+    </a>
   </div>
 </div>
 

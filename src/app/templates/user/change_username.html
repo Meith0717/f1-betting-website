@@ -2,7 +2,8 @@
 {% import '_icons.html' as icons %}
 {% block content %}
 
-<div class="auth-container">
+<div class="auth-wrap">
+  <div class="auth-container">
   <div class="card auth-card">
     <h1>{{ icons.icon('user') }} Change Username</h1>
     <p class="notif-description">Current username: <strong>{{ username }}</strong>. Your bets and history stay attached to your account.</p>
@@ -36,6 +37,7 @@
       <button type="submit" class="btn btn-primary btn-block">{{ icons.icon('check') }} Change Username</button>
       <a href="{{ url_for('main.profile') }}" class="btn btn-secondary btn-block">Cancel</a>
     </form>
+  </div>
   </div>
 </div>
 

@@ -34,52 +34,64 @@
           {% endif %}
 
           <div class="position-selector-vertical">
-            <div class="form-group">
-              <label for="position_1">1st Position</label>
-              <select id="position_1" name="position_1" class="driver-select form-control select-control" required>
-                <option value="" disabled selected>Select driver...</option>
-                {% for driver in drivers %}
-                <option value="{{ driver.driver_id }}" {% if mode == 'edit' and existing_bet and existing_bet.drivers[0].driver == driver.driver_id %}selected{% endif %}>
-                  #{{ driver.number }} - {{ driver.name }} ({{ driver.team }})
-                </option>
-                {% endfor %}
-              </select>
+            <div class="pick-row pos-1">
+              <span class="pick-pos">1</span>
+              <div class="form-group">
+                <label for="position_1">1st Position</label>
+                <select id="position_1" name="position_1" class="driver-select form-control select-control" required>
+                  <option value="" disabled selected>Select driver...</option>
+                  {% for driver in drivers %}
+                  <option value="{{ driver.driver_id }}" {% if mode == 'edit' and existing_bet and existing_bet.drivers[0].driver == driver.driver_id %}selected{% endif %}>
+                    #{{ driver.number }} - {{ driver.name }} ({{ driver.team }})
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
             </div>
 
-            <div class="form-group">
-              <label for="position_2">2nd Position</label>
-              <select id="position_2" name="position_2" class="driver-select form-control select-control" required>
-                <option value="" disabled selected>Select driver...</option>
-                {% for driver in drivers %}
-                <option value="{{ driver.driver_id }}" {% if mode == 'edit' and existing_bet and existing_bet.drivers[1].driver == driver.driver_id %}selected{% endif %}>
-                  #{{ driver.number }} - {{ driver.name }} ({{ driver.team }})
-                </option>
-                {% endfor %}
-              </select>
+            <div class="pick-row pos-2">
+              <span class="pick-pos">2</span>
+              <div class="form-group">
+                <label for="position_2">2nd Position</label>
+                <select id="position_2" name="position_2" class="driver-select form-control select-control" required>
+                  <option value="" disabled selected>Select driver...</option>
+                  {% for driver in drivers %}
+                  <option value="{{ driver.driver_id }}" {% if mode == 'edit' and existing_bet and existing_bet.drivers[1].driver == driver.driver_id %}selected{% endif %}>
+                    #{{ driver.number }} - {{ driver.name }} ({{ driver.team }})
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
             </div>
 
-            <div class="form-group">
-              <label for="position_3">3rd Position</label>
-              <select id="position_3" name="position_3" class="driver-select form-control select-control" required>
-                <option value="" disabled selected>Select driver...</option>
-                {% for driver in drivers %}
-                <option value="{{ driver.driver_id }}" {% if mode == 'edit' and existing_bet and existing_bet.drivers[2].driver == driver.driver_id %}selected{% endif %}>
-                  #{{ driver.number }} - {{ driver.name }} ({{ driver.team }})
-                </option>
-                {% endfor %}
-              </select>
+            <div class="pick-row pos-3">
+              <span class="pick-pos">3</span>
+              <div class="form-group">
+                <label for="position_3">3rd Position</label>
+                <select id="position_3" name="position_3" class="driver-select form-control select-control" required>
+                  <option value="" disabled selected>Select driver...</option>
+                  {% for driver in drivers %}
+                  <option value="{{ driver.driver_id }}" {% if mode == 'edit' and existing_bet and existing_bet.drivers[2].driver == driver.driver_id %}selected{% endif %}>
+                    #{{ driver.number }} - {{ driver.name }} ({{ driver.team }})
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
             </div>
 
-            <div class="form-group">
-              <label for="fastest_lap">Fastest Lap</label>
-              <select id="fastest_lap" name="fastest_lap" class="driver-select form-control select-control" required>
-                <option value="" disabled selected>Select driver...</option>
-                {% for driver in drivers %}
-                <option value="{{ driver.driver_id }}" {% if mode == 'edit' and existing_bet and existing_bet.fastest_lap.driver == driver.driver_id %}selected{% endif %}>
-                  #{{ driver.number }} - {{ driver.name }} ({{ driver.team }})
-                </option>
-                {% endfor %}
-              </select>
+            <div class="pick-row pos-fl">
+              <span class="pick-pos">{{ icons.icon('clock') }}</span>
+              <div class="form-group">
+                <label for="fastest_lap">Fastest Lap</label>
+                <select id="fastest_lap" name="fastest_lap" class="driver-select form-control select-control" required>
+                  <option value="" disabled selected>Select driver...</option>
+                  {% for driver in drivers %}
+                  <option value="{{ driver.driver_id }}" {% if mode == 'edit' and existing_bet and existing_bet.fastest_lap.driver == driver.driver_id %}selected{% endif %}>
+                    #{{ driver.number }} - {{ driver.name }} ({{ driver.team }})
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
             </div>
           </div>
 

@@ -1,19 +1,20 @@
-{% extends 'base.html' %} {% block content %}
+{% extends 'base.html' %}
+{% import '_icons.html' as icons %}
+{% block content %}
 
-<link rel="stylesheet" href="{{ url_for('static', filename='css/auth-styles.css', v=config['STATIC_VERSION']) }}" />
-
-<div class="welcome-container">
+<div class="auth-wrap">
   <div class="welcome-content">
     <div class="welcome-logo">
-      <img src="{{ url_for('static', filename='icons/icon-192x192.png') }}" alt="F1 Betting logo" class="logo-icon" width="56" height="56" />
+      <img src="{{ url_for('static', filename='icons/icon-192x192.png') }}" alt="F1 Betting logo" class="logo-icon" width="72" height="72" />
       <h1 class="welcome-title">F1 Betting</h1>
+      <p class="auth-tagline">Predict the podium. Beat your friends.</p>
     </div>
 
     <div class="card welcome-card">
       {% if user_count == 0 %}
       <!-- Fresh install: setup only -->
       <p class="welcome-description">
-        Welcome to the ultimate Formula 1 betting experience! Set up the first account to get started.
+        Welcome to the ultimate Formula 1 prediction game! Set up the first account to get started.
       </p>
       <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-block btn-large">
         Set up the first admin account
@@ -24,11 +25,11 @@
       {% else %}
       <!-- Normal login -->
       <p class="welcome-description">
-        Welcome to the ultimate Formula 1 betting experience! Sign in to start betting on races.
+        Sign in to place your bets on the next Grand Prix.
       </p>
 
       <form method="POST" action="{{ url_for('auth.login') }}" class="auth-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group">
           <label for="username" class="form-label">Username</label>
           <input
@@ -61,12 +62,15 @@
         </div>
 
         <button type="submit" class="btn btn-primary btn-block btn-large">
-          Sign In
+          {{ icons.icon('key') }} Sign In
         </button>
       </form>
 
       <div class="auth-footer">
-        <p class="auth-footer-text">Forgot password? Ask an admin · Invitation only — ask an admin for an invite link</p>
+        <p class="auth-footer-text">
+          Forgot password? Ask an admin · Invitation only — ask an admin for an invite link<br>
+          <a href="{{ url_for('main.legal_notice') }}" class="auth-link">{{ icons.icon('scale') }} Legal Notice</a>
+        </p>
       </div>
       {% endif %}
     </div>

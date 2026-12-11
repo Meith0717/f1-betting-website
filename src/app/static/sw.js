@@ -1,7 +1,7 @@
 // Service Worker for F1 Betting Platform
 // Handles caching and push notifications
 
-const CACHE_NAME = 'f1-betting-v3';
+const CACHE_NAME = 'f1-betting-v4';
 const urlsToCache = [
   // Don't cache '/' as it's user-specific (logged in vs welcome page)
   '/static/css/mobile-styles.css',

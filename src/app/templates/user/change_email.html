@@ -2,7 +2,8 @@
 {% import '_icons.html' as icons %}
 {% block content %}
 
-<div class="auth-container">
+<div class="auth-wrap">
+  <div class="auth-container">
   <div class="card auth-card">
     <h1>{{ icons.icon('megaphone') }} Change Email</h1>
 
@@ -39,6 +40,7 @@
         <a href="{{ url_for('main.profile') }}" class="btn btn-secondary btn-block">Cancel</a>
       </div>
     </form>
+  </div>
   </div>
 </div>
 
