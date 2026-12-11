@@ -50,6 +50,11 @@
     "title": "New Season Starts",
     "body": "A new F1 season is here — new race calendar is live. Place your first bet!"
   },
+  "season_closed": {
+    "description": "Sent to all users when the admin archives the season and switches (season over). Placeholders: {season_year}",
+    "title": "Season {season_year} Closed",
+    "body": "The {season_year} season is over — final standings are in the Leaderboard archive. See you next season!"
+  },
   "fallback": {
     "description": "Generic fallback for unknown event types. Placeholders: {race_name}, {session_type}",
     "title": "F1 Notification: {race_name}",

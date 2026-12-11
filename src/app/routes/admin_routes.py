@@ -405,12 +405,22 @@ def switch_season():
     """The one season-switch action (manual only): archive the pinned season and
     move to the next year. Guarded against switching while a race is still
     upcoming or the next season's calendar doesn't exist yet."""
+    old_year = race_data_manager.get_season_year()
     result = bet_service.switch_season()
     if result == "blocked":
         flash("Cannot switch: a race is still upcoming — wait until the season is over.", "error")
     elif result == "opened":
         year = race_data_manager.get_season_year()
         flash(f"Season {year} opened — old season archived, betting starts at 0 points.", "success")
+        # Announce the closed season to all users (template: season_closed)
+        from ..services.notification_service import notification_service
+        notification_service.send_race_notification({
+            "race_id": f"season_{old_year}",
+            "race_name": f"Season {old_year}",
+            "session_type": "Season",
+            "offset": "season_closed",
+            "season_year": old_year,
+        })
     else:
         year = race_data_manager.get_season_year()
         flash(f"No calendar data for season {int(year) + 1 if year and year.isdigit() else 'next'} yet — nothing was archived.", "info")

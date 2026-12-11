@@ -96,6 +96,8 @@ class NotificationService:
             key = "results_ready"
         elif offset == "new_season":
             key = "new_season" if data.get("season_year") else "new_season_no_year"
+        elif offset == "season_closed":
+            key = "season_closed"
         elif offset == "weekend_overview":
             key = "weekend_overview" if data.get("schedule") else "weekend_overview_no_schedule"
         else:
