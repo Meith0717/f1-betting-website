@@ -131,9 +131,9 @@ def _archive_view(year: str) -> Dict:
     weekends = []
     for race_id, race in races.items():
         standings = sorted(
-            ((user_service.name_of(uid) or "Deleted User", pts)
+            ({"name": user_service.name_of(uid) or "Deleted User", "pts": pts, "uid": uid}
              for uid, pts in race.get("totals", {}).items()),
-            key=lambda kv: (-kv[1], kv[0]),
+            key=lambda s: (-s["pts"], s["name"]),
         )
         weekends.append({"id": race_id, **race, "standings": standings})
     weekends.sort(key=lambda r: (r.get("date") or "", r.get("round") or 0))
@@ -160,6 +160,7 @@ def _archive_view(year: str) -> Dict:
         for i, (u, _) in enumerate(order)
     ]
     chart["max"] = max((v for s in chart["series"] for v in s["points"]), default=1) or 1
+    out["colors"] = {uid: palette[i % len(palette)] for i, (uid, _) in enumerate(order)}
     return out
 
 
@@ -194,7 +195,7 @@ def leaderboard():
             years=years, selected_season=selected,
             current_season=race_data_manager.get_season_year(),
             season_lb=av["season_lb"], weekends=av["weekends"],
-            chart=av["chart"],
+            chart=av["chart"], colors=av["colors"],
         )
     from ..services.view_models import build_betting_dashboard
     races = build_betting_dashboard(bet_service, race_data_manager)

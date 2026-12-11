@@ -17,8 +17,9 @@
         </div>
         <div class="weekend-pts">
           {% if race.standings %}
-          {% for name, pts in race.standings %}
-          <span class="weekend-pill {% if name == username %}you{% endif %}">{{ name }} · {{ pts }}</span>
+          {% for s in race.standings %}
+          <span class="weekend-pill {% if s.name == username %}you{% endif %}"
+                {% if colors.get(s.uid) %}style="background: color-mix(in srgb, {{ colors[s.uid] }} 20%, transparent); color: {{ colors[s.uid] }};"{% endif %}>{{ s.name }} · {{ s.pts }}</span>
           {% endfor %}
           {% else %}
           <span class="weekend-empty">no points</span>
