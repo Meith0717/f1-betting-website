@@ -314,6 +314,7 @@ h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; }
   padding: 6px 10px;
   font-size: 14px;
   font-weight: 600;
+  border: none;
 }
 
 /* ---------- Cards ---------- */
@@ -674,6 +675,8 @@ select.form-control {
 }
 .leaderboard-item:last-child { border-bottom: none; padding-bottom: 0; }
 .leaderboard-item.current-user .username { color: var(--primary); }
+.leaderboard-item.deleted-user { opacity: 0.55; }
+.leaderboard-item.deleted-user .username { font-style: italic; }
 .leaderboard-rank { display: flex; align-items: center; gap: 4px; min-width: 36px; }
 .rank-number { font-size: 15px; font-weight: 800; color: var(--text-secondary); }
 
@@ -722,19 +725,23 @@ select.form-control {
 /* ---------- Archive: score progression chart ---------- */
 .score-chart { width: 100%; height: auto; display: block; }
 .chart-grid { stroke: var(--border); stroke-width: 1; }
-.chart-label { font-size: 10px; fill: var(--text-muted); }
+.chart-label { font-size: 13px; fill: var(--text-muted); }
 .chart-subtitle { font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin: 4px 0 8px; }
-.chart-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .chart-legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: 7px;
+  min-height: 34px;
+  padding: 4px 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-secondary);
+  background: var(--surface-2);
+  border-radius: var(--radius-full);
 }
-.chart-dot { width: 9px; height: 9px; border-radius: var(--radius-full); display: inline-block; }
-.chart-legend-item { cursor: pointer; user-select: none; }
+.chart-dot { width: 10px; height: 10px; border-radius: var(--radius-full); display: inline-block; }
+.chart-legend-item { cursor: pointer; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .chart-legend-item:hover { color: var(--text); }
 .chart-legend-item.off { opacity: 0.35; text-decoration: line-through; }
 .chart-off { display: none; }
@@ -933,7 +940,7 @@ hr.my-4 { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
 .podium-1 .podium-pos { font-size: 30px; color: var(--gold); }
 .podium-2 .podium-pos { color: var(--silver); }
 .podium-3 .podium-pos { color: var(--bronze); }
-.podium-name { font-size: 15px; font-weight: 700; color: var(--text); word-break: break-word; }
+.podium-name { font-size: 15px; font-weight: 700; color: var(--text); word-break: break-word; text-align: center; max-width: 100%; }
 .podium-1 .podium-name { font-size: 19px; font-weight: 800; color: var(--gold); letter-spacing: -0.02em; }
 .podium-2 .podium-name { color: var(--silver); }
 .podium-3 .podium-name { color: var(--bronze); }

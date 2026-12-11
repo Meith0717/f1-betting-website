@@ -3,10 +3,27 @@
 {% block content %}
 
 <div class="container">
-  {% set back_url = url_for('main.index') %}
-  {% set title = 'Leaderboard' %}
-  {% set icon = 'trophy' %}
-  {% include '_page_header.html' %}
+  <div class="page-header">
+    <a href="{{ url_for('main.index') }}" class="back-button">{{ icons.icon('back') }}</a>
+    <h1 class="page-title">{{ icons.icon('trophy', 'page-title-icon') }} Leaderboard — {{ selected_season or current_season or 'Season' }}</h1>
+    {% if years %}
+    <div class="season-switch">
+      <select class="form-control season-select" onchange="window.location.href='{{ url_for('main.leaderboard') }}?season=' + this.value;">
+        <option value="" {% if not selected_season %}selected{% endif %}>Current</option>
+        {% for y in years %}
+        <option value="{{ y }}" {% if y == selected_season %}selected{% endif %}>{{ y }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if selected_season %}
+  {# Archived season: final standings, season charts, weekend list #}
+  {% include '_archive_season.html' %}
+  {% include '_archive_charts.html' %}
+  {% include '_archive_weekends.html' %}
+  {% else %}
 
   <div class="card">
     <div class="card-header">
@@ -29,7 +46,7 @@
     <div class="card-content">
       <div class="mobile-leaderboard">
         {% for name, user_data in sorted_users %}
-        <div class="leaderboard-item rank-{{ loop.index }} {% if name == username %}current-user{% endif %}">
+        <div class="leaderboard-item rank-{{ loop.index }} {% if name == username %}current-user{% endif %} {% if user_data.get('deleted') %}deleted-user{% endif %}">
           <div class="leaderboard-rank">
             <span class="rank-number">{{ loop.index }}</span>
             {% if loop.index <= 3 %}
@@ -104,7 +121,7 @@
                 {{ rr.top3[pos].driver_short if rr.top3 and rr.top3|length > pos else '-' }}
                 {% if rr.top3 and rr.top3|length > pos %}<span class="team-info">({{ rr.top3[pos].team }})</span>{% endif %}
               </span>
-              <span class="points-badge {% if bet.drivers_points[pos] > 0 %}points-hit{% endif %}">+{{ bet.drivers_points[pos] }}</span>
+              <span class="points-badge {% if bet.drivers_points|length > pos and bet.drivers_points[pos] > 0 %}points-hit{% endif %}">+{{ bet.drivers_points[pos] if bet.drivers_points|length > pos else 0 }}</span>
             </span>
             {% endif %}
           </div>
@@ -115,7 +132,7 @@
             {% if resolved and rr and bet.points_awarded is not none %}
             <span class="row-right">
               <span class="actual-result">{{ rr.fastest_lap_short or '-' }}</span>
-              <span class="points-badge {% if bet.fastest_lap_points > 0 %}points-hit{% endif %}">+{{ bet.fastest_lap_points }}</span>
+              <span class="points-badge {% if bet.fastest_lap_points > 0 %}points-hit{% endif %}">+{{ bet.fastest_lap_points or 0 }}</span>
             </span>
             {% endif %}
           </div>
@@ -136,6 +153,7 @@
       <p class="text-muted">No bet history yet.</p>
     </div>
   </div>
+  {% endif %}
   {% endif %}
 </div>
 

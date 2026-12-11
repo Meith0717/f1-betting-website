@@ -133,8 +133,11 @@ def test_history_page_renders_deleted_user(app, client):
         user_service.create("viewer", "pw")
         client.post("/login", data={"username": "viewer", "password": "pw"})
         r = client.get("/history")
+        assert r.status_code == 302  # /history redirects to the leaderboard
+        assert "season=2026" in r.headers["Location"]
+        r = client.get("/leaderboard?season=2026")
         assert r.status_code == 200
-        assert "Archive: Season 2026".encode() in r.data
+        assert "Leaderboard — 2026".encode() in r.data
         assert "Final standings".encode() in r.data  # standings merged into the hero card
         assert "Points over the season".encode() in r.data    # weekend summary below
         assert b"Bahrain Grand Prix" in r.data
@@ -156,15 +159,19 @@ def test_history_season_switcher(app, client):
         }})
         client.post("/login", data={"username": "viewer", "password": "pw"})
         r = client.get("/history")
-        assert "Archive: Season 2026".encode() in r.data  # newest by default
+        assert r.status_code == 302 and "season=2026" in r.headers["Location"]  # newest by default
+        r = client.get("/leaderboard?season=2026")
+        assert "Leaderboard — 2026".encode() in r.data
         assert b'value="2025"' in r.data and b'value="2026"' in r.data  # dropdown options
-        r = client.get("/history?season=2025")
-        assert "Archive: Season 2025".encode() in r.data
+        assert b"Current" in r.data  # dropdown offers the live season
+        r = client.get("/leaderboard?season=2025")
+        assert "Leaderboard — 2025".encode() in r.data
         assert b"Italian Grand Prix" in r.data
         assert b"Bahrain Grand Prix" not in r.data  # other season's weekends not shown
-        # invalid season falls back to newest
-        r = client.get("/history?season=1999")
-        assert "Archive: Season 2026".encode() in r.data
+        # invalid season falls back to the current (live) leaderboard
+        r = client.get("/leaderboard?season=1999")
+        assert b'value="1999"' not in r.data and b"Standings" in r.data
+        assert '<option value="" selected>Current</option>' in r.data.decode()
 
         user_service.delete("viewer")
         archive_service._store.save({"seasons": {}})
@@ -182,7 +189,7 @@ def test_history_standings_podium_and_list(app, client):
                              "totals": {uids[n]: pts for n, pts in totals.items()}},
         }}}})
         client.post("/login", data={"username": "p5", "password": "pw"})
-        html = client.get("/history").data.decode()
+        html = client.get("/leaderboard?season=2026").data.decode()
         # podium shows exactly the top 3, in 2-1-3 visual order
         podium = html.split("season-podium")[1].split("</div>\n      </div>")[0]
         import re
@@ -209,7 +216,7 @@ def test_history_score_chart(app, client):
             "r3_2026": {"round": 3, "name": "R3", "date": "2026-03-15", "totals": {u2: 4}},
         }}}})
         client.post("/login", data={"username": "c1", "password": "pw"})
-        html = client.get("/history").data.decode()
+        html = client.get("/leaderboard?season=2026").data.decode()
         assert "Score progression" in html and "score-chart" in html  # merged charts card
         assert html.count("<polyline") == 2
         # legend shows both names
@@ -248,64 +255,6 @@ def test_chart_cumulative_data(app):
         archive_service._store.save({"seasons": {}})
 
 
-def test_history_points_per_round_chart(app, client):
-    """Delta chart: stacked bars per round with per-user segments."""
-    with app.app_context():
-        user_service.create("d1", "pw")
-        user_service.create("d2", "pw")
-        u1, u2 = user_service.id_of("d1"), user_service.id_of("d2")
-        archive_service._store.save({"seasons": {"2026": {"races": {
-            "r1_2026": {"round": 1, "name": "R1", "date": "2026-03-01", "totals": {u1: 3, u2: 1}},
-            "r2_2026": {"round": 2, "name": "R2", "date": "2026-03-08", "totals": {u1: 5}},
-            "r3_2026": {"round": 3, "name": "R3", "date": "2026-03-15", "totals": {u2: 4}},
-        }}}})
-        client.post("/login", data={"username": "d1", "password": "pw"})
-        html = client.get("/history").data.decode()
-        assert "Points per round" in html
-        bars = html.split("Points per round")[1].split("Points over the season")[0]
-        # round 1: two segments (3 + 1), round 2: one (5), round 3: one (4)
-        assert bars.count("<rect") == 4
-        assert html.count("<polyline") == 2  # cumulative chart still there
-        user_service.delete("d1")
-        user_service.delete("d2")
-        archive_service._store.save({"seasons": {}})
-
-
-def test_points_per_round_y_scale_uses_round_total(app, client):
-    """Regression: stacked bar Y axis must scale to the max round TOTAL, so a
-    big round doesn't push other users' segments out of the chart."""
-    with app.app_context():
-        user_service.create("big", "pw")
-        user_service.create("small", "pw")
-        ub, us_ = user_service.id_of("big"), user_service.id_of("small")
-        archive_service._store.save({"seasons": {"2026": {"races": {
-            "r1_2026": {"round": 1, "name": "R1", "date": "2026-03-01", "totals": {ub: 8, us_: 3}},
-            "r2_2026": {"round": 2, "name": "R2", "date": "2026-03-08", "totals": {us_: 2}},
-        }}}})
-        client.post("/login", data={"username": "big", "password": "pw"})
-        html = client.get("/history").data.decode()
-        bars = html.split("Points per round")[1].split("Points over the season")[0]
-        import re
-        rects = re.findall(r'<rect data-series="\d+" x="([\d.]+)" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"', bars)
-        # every segment must stay inside the plot area (y >= top margin 10)
-        assert all(float(y) >= 10 - 0.01 for x, y, h in rects), rects
-        assert all(float(y) + float(h) <= 240 - 22 + 0.01 for x, y, h in rects), rects
-        # grouped bars: segments sharing an x must not overlap (no hiding),
-        # and different users in the same round must sit at different x
-        by_x = {}
-        for x, y, h in rects:
-            by_x.setdefault(x, []).append((float(y), float(y) + float(h)))
-        for x, ranges in by_x.items():
-            ranges.sort()
-            for (y1, y2), (y3, y4) in zip(ranges, ranges[1:]):
-                assert y2 <= y3 + 0.01, f"overlapping segments in bar x={x}: {ranges}"
-        # round 1 has two users (8 and 3) -> two rects at distinct x positions
-        assert len(by_x) >= 2 and len(rects) == 3  # r1: 2 bars, r2: 1 bar
-        user_service.delete("big")
-        user_service.delete("small")
-        archive_service._store.save({"seasons": {}})
-
-
 def test_history_legend_toggle_markup(app, client):
     """Legend items are clickable and every chart element carries data-series."""
     with app.app_context():
@@ -317,15 +266,14 @@ def test_history_legend_toggle_markup(app, client):
             "r2_2026": {"round": 2, "name": "R2", "date": "2026-03-08", "totals": {u1: 5}},
         }}}})
         client.post("/login", data={"username": "t1", "password": "pw"})
-        html = client.get("/history").data.decode()
+        html = client.get("/leaderboard?season=2026").data.decode()
         assert html.count('class="chart-legend-item" data-series=') == 2  # one shared legend, 2 users
-        assert "Season charts" in html  # both charts merged into one card
+        assert "Season charts" in html
         assert 'data-series="0"' in html and 'data-series="1"' in html
         assert "chart-legend-item').forEach" in html or "chart-legend-item" in html and "addEventListener('click'" in html
-        # polylines, circles and rects are all tagged
+        # polylines and circles are all tagged
         assert '<polyline data-series="0"' in html
         assert '<circle data-series="1"' in html
-        assert '<rect data-series="0"' in html
         assert "chart-off" in html  # toggle class defined/used
         user_service.delete("t1")
         user_service.delete("t2")
@@ -338,9 +286,9 @@ def test_history_empty_archived_season_no_crash(app, client):
         user_service.create("e1", "pw")
         archive_service._store.save({"seasons": {"2026": {"races": {}}}})
         client.post("/login", data={"username": "e1", "password": "pw"})
-        r = client.get("/history?season=2026")
+        r = client.get("/leaderboard?season=2026")
         assert r.status_code == 200
-        assert "Archive: Season 2026".encode() in r.data
+        assert "Leaderboard — 2026".encode() in r.data
         user_service.delete("e1")
         archive_service._store.save({"seasons": {}})
 
@@ -464,3 +412,29 @@ def test_switch_season_no_new_data_archives_nothing(app, client, monkeypatch):
         us.delete("adm")
         archive_service._store.save({"seasons": {}})
         rdm.save_races({"races": []})
+
+
+def test_leaderboard_includes_deleted_users(app, client):
+    """Current leaderboard shows deleted accounts (uuid in bets, no user doc)
+    as muted 'Deleted User' rows, ranked by their derived score."""
+    with app.app_context():
+        user_service.create("gone", "pw")
+        uid = user_service.id_of("gone")
+        user_service.create("alive", "pw")
+        ua = user_service.id_of("alive")
+        bet_service.save_all({"race_bets": {
+            "bahrain_2026:Race": {"status": "resolved", "resolved_at": "2026-03-02T00:00:00+00:00",
+                                   "user_bets": {uid: _bet(8), ua: _bet(2)}},
+        }, "metadata": {}})
+        user_service.delete("gone")
+        client.post("/login", data={"username": "alive", "password": "pw"})
+        html = client.get("/leaderboard").data.decode()
+        assert "Deleted User" in html
+        assert "deleted-user" in html
+        # deleted user has more points -> ranked above the alive user
+        assert html.index("Deleted User") < html.index("alive")
+        # ... and their bet shows as "Deleted User" in the bet history card too
+        history = html.split("bet-history-item")[1]
+        assert "Deleted User" in history.split("bet-history-item")[0]
+        user_service.delete("alive")
+        bet_service.save_all({"race_bets": {}, "metadata": {}})

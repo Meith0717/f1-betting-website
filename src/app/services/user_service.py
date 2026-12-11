@@ -211,19 +211,26 @@ class UserService:
     def get_leaderboard(self) -> list:
         """[(username, user_data)] sorted by derived score desc; ties broken by
         who reached the score first. The returned user dicts carry the derived
-        "score" key for templates (copies — never persisted)."""
+        "score" key for templates (copies — never persisted). Deleted accounts
+        (uuid in bets but no user doc) appear as "Deleted User" with deleted=True."""
         scores = self._derived_scores()
         users = self.load_all()
 
+        rows = [(name, user.get("id"), user) for name, user in users.items()]
+        known = {uid for _, uid, _ in rows}
+        for uid in scores:
+            if uid not in known:
+                rows.append(("Deleted User", uid, {"id": uid, "deleted": True}))
+
         def key(item):
-            name, user = item
-            total, reached = scores.get(user.get("id"), (0, ""))
+            _, uid, _ = item
+            total, reached = scores.get(uid, (0, ""))
             return (-total, reached)
 
-        board = sorted(users.items(), key=key)
+        rows.sort(key=key)
         return [
-            (name, {**user, "score": scores.get(user.get("id"), (0, ""))[0]})
-            for name, user in board
+            (name, {**user, "score": scores.get(uid, (0, ""))[0]})
+            for name, uid, user in rows
         ]
 
     def get_rank(self, username: str) -> Optional[int]:
@@ -239,10 +246,14 @@ class UserService:
 user_service = UserService()
 
 
+_UUID_HEX_RE = re.compile(r"[0-9a-f]{32}")
+
+
 def backfill_user_ids(bet_service, user_service) -> int:
     """One-time backfill: give every user a stable id and re-key all bet pools'
-    user_bets from username to that id. Bet entries whose owner has no user doc
-    (deleted under an old version) are dropped. Idempotent. Returns users backfilled."""
+    user_bets from username to that id. Id-shaped keys whose owner has no user
+    doc (deleted account) are KEPT — they render as "Deleted User". Only legacy
+    username keys of deleted accounts are dropped. Idempotent. Returns users backfilled."""
     with store_lock():
         users = user_service.load_all()
         name_to_id = {}
@@ -267,9 +278,9 @@ def backfill_user_ids(bet_service, user_service) -> int:
             for k, bet in ub.items():
                 if k in name_to_id:        # legacy username key -> id
                     new_ub[name_to_id[k]] = bet
-                elif k in id_set:          # already an id
-                    new_ub[k] = bet
-                # else: orphan (owner deleted long ago) -> drop
+                elif k in id_set or _UUID_HEX_RE.fullmatch(k):
+                    new_ub[k] = bet        # current id, or orphan uuid (deleted account) — keep
+                # else: legacy username of a deleted account -> drop
             if set(new_ub) != set(ub):
                 changed = True
                 entry["user_bets"] = new_ub

@@ -1,0 +1,33 @@
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">{{ icons.icon('chart') }} Points over the season</h2>
+      <div class="race-meta">
+        <span class="regular-badge">{{ weekends|length }} weekend{{ 's' if weekends|length != 1 }}</span>
+      </div>
+    </div>
+    <div class="card-content weekend-list">
+      {% for race in weekends %}
+      <div class="weekend-row">
+        <div class="weekend-info">
+          <span class="weekend-round">{{ race.round if race.round else '–' }}</span>
+          <div class="weekend-text">
+            <span class="weekend-name">{{ race.name }}</span>
+            <span class="weekend-date">{{ race.date }}</span>
+          </div>
+        </div>
+        <div class="weekend-pts">
+          {% if race.standings %}
+          {% for name, pts in race.standings %}
+          <span class="weekend-pill {% if name == username %}you{% endif %}">{{ name }} · {{ pts }}</span>
+          {% endfor %}
+          {% else %}
+          <span class="weekend-empty">no points</span>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+
+

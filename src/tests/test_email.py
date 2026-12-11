@@ -131,22 +131,25 @@ class TestUserIds:
         bet_service.remove_bet("idc", "some_race_2026")
         user_service.delete("idc")
 
-    def test_backfill_rekeys_pools_and_drops_orphans(self, client):
+    def test_backfill_rekeys_pools_keeps_uuid_orphans(self, client):
         from app.services import bet_service
         from app.services.user_service import backfill_user_ids
-        # legacy state: user without id, pool keyed by username + orphan
-        users = user_service.load_all()
+        # legacy state: user without id, pool keyed by username + a legacy
+        # username orphan + a uuid orphan (deleted account)
         user_service.save_all({"legacy_u": {"password": "x", "email": None, "last_login": None, "is_admin": False, "anonymous": False}})
+        orphan_uuid = "ab" * 16
         bet_service.save_all({"race_bets": {"r_2026:Race": {"status": "resolved", "resolved_at": "2026-01-01T00:00:00+00:00", "user_bets": {
             "legacy_u": {"drivers": [], "fastest_lap": None, "perfect_podium": 0, "points_awarded": 5, "created_at": ""},
             "ghost": {"drivers": [], "fastest_lap": None, "perfect_podium": 0, "points_awarded": 3, "created_at": ""},
+            orphan_uuid: {"drivers": [], "fastest_lap": None, "perfect_podium": 0, "points_awarded": 4, "created_at": ""},
         }}}, "metadata": {}})
         n = backfill_user_ids(bet_service, user_service)
         assert n == 1
         uid = user_service.id_of("legacy_u")
         pool = bet_service.load_all()["race_bets"]["r_2026:Race"]["user_bets"]
-        assert list(pool) == [uid]  # orphan "ghost" dropped
+        assert set(pool) == {uid, orphan_uuid}  # legacy username orphan dropped, uuid orphan kept
         assert pool[uid]["points_awarded"] == 5
+        assert pool[orphan_uuid]["points_awarded"] == 4
         assert user_service.get_score("legacy_u") == 5
         assert backfill_user_ids(bet_service, user_service) == 0  # idempotent
         user_service.delete("legacy_u")

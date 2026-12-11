@@ -115,9 +115,8 @@ def index():
         abort(500)
 
 def _archive_view(year: str) -> Dict:
-    """Shared archive view data: season_lb, weekends, chart, chart_delta."""
-    out = {"season_lb": [], "weekends": [], "chart": {"rounds": [], "series": []},
-           "chart_delta": {"rounds": [], "series": []}}
+    """Shared archive view data: season_lb, weekends, chart (cumulative)."""
+    out = {"season_lb": [], "weekends": [], "chart": {"rounds": [], "series": []}}
     if not year:
         return out
     races = archive_service.get_season(year).get("races", {})
@@ -141,22 +140,18 @@ def _archive_view(year: str) -> Dict:
     out["weekends"] = weekends
 
     chart = out["chart"]
-    chart_delta = out["chart_delta"]
     ordered = sorted(races.items(), key=lambda kv: (kv[1].get("date") or "", kv[1].get("round") or 0))
     # an archived season can exist without weekends — guard n=0
     rounds = [r.get("round") or i + 1 for i, (_, r) in enumerate(ordered)]
-    chart["rounds"] = chart_delta["rounds"] = rounds
+    chart["rounds"] = rounds
     round_totals = [dict(race.get("totals", {})) for _, race in ordered]
     uids = sorted({uid for rt in round_totals for uid in rt})
     cum: Dict[str, int] = {u: 0 for u in uids}
     per_round: Dict[str, list] = {u: [] for u in uids}
-    delta: Dict[str, list] = {u: [] for u in uids}
     for rt in round_totals:
         for uid in uids:
-            pts = rt.get(uid, 0)
-            cum[uid] += pts
+            cum[uid] += rt.get(uid, 0)
             per_round[uid].append(cum[uid])
-            delta[uid].append(pts)
     palette = ["#e10600", "#4da3ff", "#3ddc84", "#ffb020", "#c792ea", "#ff7ab8", "#2dd4bf", "#9aa7bd"]
     order = sorted(cum.items(), key=lambda kv: -kv[1])
     chart["series"] = [
@@ -164,75 +159,52 @@ def _archive_view(year: str) -> Dict:
          "points": per_round.get(u, [])}
         for i, (u, _) in enumerate(order)
     ]
-    chart_delta["series"] = [
-        {"name": user_service.name_of(u) or "Deleted User", "color": palette[i % len(palette)],
-         "points": delta.get(u, [])}
-        for i, (u, _) in enumerate(order)
-    ]
     chart["max"] = max((v for s in chart["series"] for v in s["points"]), default=1) or 1
-    W, H, L, R, T, B = 640, 240, 34, 8, 10, 22
-    n = len(rounds)
-    ns = max(len(chart_delta["series"]), 1)
-    iw, ih = W - L - R, H - T - B
-    group_w = (iw / n - 6) if n else 0
-    bw = group_w / ns - 2
-    chart_delta["max"] = max((v for s in chart_delta["series"] for v in s["points"]), default=1) or 1
-    bars = []
-    for i, rt in enumerate(round_totals):
-        gx = L + (i / n) * iw + 3
-        segments = []
-        for j, ser in enumerate(chart_delta["series"]):
-            v = ser["points"][i] if ser["points"] and len(ser["points"]) > i else 0
-            if v > 0:
-                seg_h = (v / chart_delta["max"]) * ih
-                segments.append({"x": round(gx + j * (bw + 2), 1), "y": round(T + ih - seg_h, 1),
-                                 "h": round(seg_h, 1), "color": ser["color"], "series": j})
-        bars.append({"round": rounds[i], "cx": round(gx + group_w / 2, 1), "segments": segments})
-    chart_delta["bars"] = bars
-    chart_delta["geom"] = {"W": W, "H": H, "L": L, "R": R, "T": T, "B": B, "bw": round(bw, 1)}
     return out
 
 
 @main_bp.route("/history")
 @login_required
 def history():
-    """Archive page for one season (?season=YYYY, newest by default): season
-    leaderboard (sum of weekend totals) + per-weekend points summary. Keyed by
-    stable user id; names resolved at render time ('Deleted User' fallback)."""
+    """Archive lives on the leaderboard now — redirect with the newest
+    archived season preselected (falls back to the plain leaderboard)."""
     years = archive_service.get_season_years()  # newest first
-    selected = request.args.get("season")
-    if selected not in years:
-        selected = years[0] if years else None
-    av = _archive_view(selected)
-    season_lb, weekends, chart, chart_delta = av["season_lb"], av["weekends"], av["chart"], av["chart_delta"]
-
-    idx = years.index(selected) if selected in years else -1
-    prev_year = years[idx + 1] if 0 <= idx < len(years) - 1 else None  # older season
-    next_year = years[idx - 1] if idx > 0 else None                     # newer season
-    return render_template(
-        "history.html",
-        username=session["username"],
-        years=years, year=selected,
-        season_lb=season_lb, weekends=weekends, chart=chart, chart_delta=chart_delta,
-        prev_year=prev_year, next_year=next_year,
-    )
+    if years:
+        return redirect(url_for("main.leaderboard", season=years[0]))
+    return redirect(url_for("main.leaderboard"))
 
 
 @main_bp.route("/leaderboard")
 @login_required
 def leaderboard():
-    """Leaderboard page: standings on top, full bet history (all past race
-    cards with per-pick scoring) directly underneath."""
+    """Leaderboard page. No ?season= (or season=current): live standings on top,
+    full bet history underneath. ?season=YYYY for an archived season: final
+    standings (podium), season charts and the weekend list."""
     username = session["username"]
-    from ..services import bet_service
+    years = archive_service.get_season_years()  # newest first
+    selected = request.args.get("season")
+    if selected and selected not in years:
+        selected = None
+    if selected:
+        av = _archive_view(selected)
+        return render_template(
+            "leaderboard.html",
+            username=username,
+            is_admin=user_service.is_admin(username),
+            years=years, selected_season=selected,
+            current_season=race_data_manager.get_season_year(),
+            season_lb=av["season_lb"], weekends=av["weekends"],
+            chart=av["chart"],
+        )
     from ..services.view_models import build_betting_dashboard
-    from ..race_data_manager import race_data_manager
     races = build_betting_dashboard(bet_service, race_data_manager)
     races_with_bets = {k: v for k, v in races.items() if v["bet_count"] > 0}
     return render_template(
         "leaderboard.html",
         username=username,
         is_admin=user_service.is_admin(username),
+        years=years, selected_season=None,
+        current_season=race_data_manager.get_season_year(),
         sorted_users=user_service.get_leaderboard(),
         user_rank=user_service.get_rank(username),
         races_with_bets=races_with_bets,
