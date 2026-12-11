@@ -49,6 +49,10 @@ def create_app():
     from .services.settings_service import settings_service
     settings_service.migrate(race_data_manager)
 
+    # One-time cleanup: drop the legacy 'invites' store row (idempotent)
+    from .services.link_service import drop_legacy_invites_store
+    drop_legacy_invites_store()
+
     # Import and register blueprints from routes package
     from .routes import (
         main_bp, auth_bp, admin_bp, betting_bp, notifications_bp, system_bp,

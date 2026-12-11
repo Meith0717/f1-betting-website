@@ -143,3 +143,17 @@ class TestInviteRoutes:
         assert r.status_code == 302
         assert "invite=" not in r.headers["Location"]  # bounced to login, no link created
         assert fresh_invite_store._store.load()["links"] == {}
+
+
+def test_drop_legacy_invites_store(tmp_path):
+    """The legacy 'invites' store row is dropped on startup; 'links' is used instead."""
+    from app.core.db import Database, SqliteStore
+    from app.services.link_service import drop_legacy_invites_store
+
+    db = Database(str(tmp_path / "t.db"))
+    SqliteStore("invites", default={"invites": {}}, db=db).save({"invites": {"abc": {}}})
+    assert db.has_doc("invites")
+
+    assert drop_legacy_invites_store(db) is True
+    assert not db.has_doc("invites")
+    assert drop_legacy_invites_store(db) is False  # idempotent

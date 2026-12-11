@@ -31,6 +31,17 @@ def register_purpose(purpose: str, salt: str, max_age: int) -> None:
     PURPOSE_CONFIG[purpose] = {"salt": salt, "max_age": max_age}
 
 
+def drop_legacy_invites_store(db=None) -> bool:
+    """Delete the legacy 'invites' store row if present. Invite tokens moved to
+    the unified 'links' store; nothing reads 'invites' anymore. Idempotent."""
+    legacy = SqliteStore("invites", default={"invites": {}}, db=db)
+    if legacy.db.has_doc("invites"):
+        legacy.db.delete_doc("invites")
+        logger.info("Dropped legacy 'invites' store (superseded by 'links')")
+        return True
+    return False
+
+
 class LinkService:
     """Base for purpose-bound link tokens sharing the 'links' store."""
 
