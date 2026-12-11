@@ -851,6 +851,28 @@ select.form-control {
 
 /* ---------- Legal / help content ---------- */
 .legal-content h1, .legal-content h2, .legal-content h3 { color: var(--text); }
+
+/* Legal notice page */
+.legal-hero .card-content { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.legal-hero-icon {
+  display: flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: var(--radius-full);
+  background: var(--primary-soft); color: var(--primary);
+}
+.legal-hero-icon .icon { width: 22px; height: 22px; }
+.legal-hero-title { font-size: 22px; font-weight: 800; margin: 0; }
+.legal-hero-sub { color: var(--text-secondary); font-size: 14px; line-height: 1.6; margin: 0; }
+.legal-section { margin-top: 14px; }
+.legal-section .card-header { border-bottom: 1px solid var(--border); }
+.legal-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; margin-right: 8px;
+  border-radius: var(--radius-full);
+  background: var(--surface-3); color: var(--text-secondary);
+  font-size: 12px; font-weight: 700;
+  vertical-align: middle;
+}
+.legal-section .card-title { font-size: 16px; }
 .section-title { font-size: 17px; font-weight: 700; margin: 20px 0 10px; color: var(--text); }
 .legal-content p { color: var(--text-secondary); font-size: 14px; line-height: 1.7; margin-bottom: 10px; }
 .legal-content ul, .card-content ul { padding-left: 20px; color: var(--text-secondary); font-size: 14px; line-height: 1.8; margin-bottom: 10px; }

@@ -3,119 +3,137 @@
 {% block content %}
 
 <div class="container legal-content main-content-offset">
-  <div class="card">
+
+  <!-- Hero -->
+  <div class="card legal-hero">
+    <div class="card-content">
+      <div class="legal-hero-icon">{{ icons.icon('scale') }}</div>
+      <h1 class="legal-hero-title">Legal Notice &amp; Terms</h1>
+      <p class="legal-hero-sub">The short version: a private, non-commercial F1 prediction game for friends. No gambling, no ads, minimal data.</p>
+      <span class="regular-badge">Version 1.4</span>
+    </div>
+  </div>
+
+  <!-- 1. About -->
+  <div class="card legal-section">
     <div class="card-header">
-      <h1 class="card-title">{{ icons.icon('scale') }} Legal Notice & Game Information</h1>
+      <h2 class="card-title"><span class="legal-num">1</span> About This Application</h2>
     </div>
     <div class="card-content">
-      
-      <h2 class="section-title">1. About This Application</h2>
-      <p>This is a <strong>private, non-commercial F1 prediction game</strong> created for a small circle of friends. It is a fan-led project built for entertainment and coding practice. This platform is <strong>not</strong> affiliated with, sponsored by, or endorsed by the Formula 1 group of companies, the FIA, or any participating teams.</p>
-      <p>Access is strictly restricted to invited users via single-use invite links (valid 24 hours) to maintain a private, non-public environment. Registration without a valid invitation is not possible.</p>
-      <p><strong>Vibe-coded:</strong> This application was generated with <strong>Mistral Vibe</strong> (an AI coding agent by Mistral AI) and <strong>reviewed, tested and approved by Thierry Meiers</strong>, who is responsible for its content and operation.</p>
-      <p><strong>Design:</strong> The interface uses a modern, mobile-first dark design with a bottom tab bar, SVG icons and card-based layouts, built with plain HTML/CSS/JavaScript — no frontend framework.</p>
+      <p>This is a <strong>private, non-commercial F1 prediction game</strong> created for a small circle of friends — a fan-led project built for entertainment and coding practice. This platform is <strong>not</strong> affiliated with, sponsored by, or endorsed by the Formula 1 group of companies, the FIA, or any participating teams.</p>
+      <p>Access is strictly restricted to invited users via single-use invite links (valid 24 hours) to keep the environment private and non-public. Registration without a valid invitation is not possible.</p>
+      <p><strong>Vibe-coded:</strong> this application was generated with <strong>Mistral Vibe</strong> (an AI coding agent by Mistral AI) and <strong>reviewed, tested and approved by Thierry Meiers</strong>, who is responsible for its content and operation.</p>
+      <p><strong>Design:</strong> mobile-first dark interface with a bottom tab bar, SVG icons and card-based layouts, built with plain HTML/CSS/JavaScript — no frontend framework.</p>
+    </div>
+  </div>
 
-      <hr class="my-4">
-
-      <h2 class="section-title">2. Detailed Scoring System</h2>
-      <p>Points are calculated automatically based on official race results. The maximum achievable score per Grand Prix is <strong>8 points</strong>:</p>
-      <p><strong>Tie-break:</strong> If two or more players have the same total score, the one who reached that score first ranks higher.</p>
-      
+  <!-- 2. Scoring -->
+  <div class="card legal-section">
+    <div class="card-header">
+      <h2 class="card-title"><span class="legal-num">2</span> Scoring System</h2>
+    </div>
+    <div class="card-content">
+      <p>Points are calculated automatically from official race results. Maximum per Grand Prix: <strong>8 points</strong>. <strong>Tie-break:</strong> with equal totals, the player who reached the score first ranks higher.</p>
       <div class="table-responsive">
         <table class="table table-bordered mt-2">
           <thead class="table-light">
-            <tr>
-              <th>Category</th>
-              <th>Requirement</th>
-              <th>Points</th>
-            </tr>
+            <tr><th>Category</th><th>Requirement</th><th>Points</th></tr>
           </thead>
           <tbody>
-            <tr>
-              <td><strong>Driver Match</strong></td>
-              <td>Correct driver in the specific podium spot (P1, P2, or P3).</td>
-              <td>+1 pt (ea)</td>
-            </tr>
-            <tr>
-              <td><strong>Team Match</strong></td>
-              <td>Correct constructor in the specific podium spot.</td>
-              <td>+1 pt (ea)</td>
-            </tr>
-            <tr>
-              <td><strong>Fastest Lap</strong></td>
-              <td>Correctly predicting the driver who sets the official fastest lap.</td>
-              <td>+1 pt</td>
-            </tr>
-            <tr>
-              <td><strong>Perfect Podium</strong></td>
-              <td>Bonus for getting the exact 1-2-3 driver order with all correct teams.</td>
-              <td>+1 pt</td>
-            </tr>
+            <tr><td><strong>Driver Match</strong></td><td>Correct driver in the specific podium spot (P1, P2 or P3)</td><td>+1 pt ea.</td></tr>
+            <tr><td><strong>Team Match</strong></td><td>Correct constructor in the specific podium spot</td><td>+1 pt ea.</td></tr>
+            <tr><td><strong>Fastest Lap</strong></td><td>Correctly predicting the official fastest-lap driver</td><td>+1 pt</td></tr>
+            <tr><td><strong>Perfect Podium</strong></td><td>Exact 1-2-3 driver order with all correct teams</td><td>+1 pt</td></tr>
           </tbody>
           <tfoot>
-            <tr class="table-info">
-              <td colspan="2"><strong>Maximum Possible Score per Race</strong></td>
-              <td><strong>8 pts</strong></td>
-            </tr>
+            <tr class="table-info"><td colspan="2"><strong>Maximum per race</strong></td><td><strong>8 pts</strong></td></tr>
           </tfoot>
         </table>
       </div>
-
-      <hr class="my-4">
-
-      <h2 class="section-title">3. Privacy & Data (GDPR / Luxembourg)</h2>
-      <p>As this is a <strong>purely personal and household activity</strong>, data processing is kept to the absolute minimum required for the game to function:</p>
-      <ul class="feature-list">
-        <li><strong>Infrastructure:</strong> This site is <strong>self-hosted on a private server</strong> (personal hardware) located in Luxembourg.</li>
-        <li><strong>Data Minimization:</strong> We only store your chosen username and a hashed version of your password. We do not sell or share your data.</li>
-        <li><strong>Security:</strong> All session data is cryptographically signed using Flask's security layers.</li>
-        <li><strong>Right to be Forgotten:</strong> You can delete your account at any time from your profile (password confirmation required). Your profile, email, password and push subscriptions are erased immediately. Your past bets remain in the race history only as anonymized entries shown as &ldquo;Deleted User&rdquo; and can no longer be linked to you (GDPR Art. 17, anonymized data is retained under Art. 17(3)).</li>
-      </ul>
-
-      <hr class="my-4">
-
-      <h2 class="section-title">4. Cookie Policy</h2>
-      <p>We use a single <strong>session cookie</strong> (strictly necessary). This cookie is required to keep you logged in and link your predictions to your account. If you tick <strong>"Remember me"</strong> at login, the cookie is stored for <strong>30 days</strong>; otherwise it expires when you close your browser. We do not use any tracking or marketing cookies.</p>
-
-      <hr class="my-4">
-
-      <h2 class="section-title">5. Push Notifications</h2>
-      <p>This application offers optional <strong>Web Push Notifications</strong> to alert you about race weekends: a weekend overview on the morning of the first practice session, qualifying start, race start, a one-hour betting reminder, and a results-available alert once a race has been resolved.</p>
-      <p><strong>User Consent Required:</strong> Notifications are <strong>opt-in only</strong>. You must explicitly click the "Enable Notifications" button in your profile, then approve the browser permission prompt. You can disable notifications at any time.</p>
-      <p><strong>Data Stored:</strong> If you enable notifications, we store a push subscription identifier (endpoint URL and cryptographic keys) linked to your username. This allows us to send you race alerts. Subscription data is automatically removed when you disable notifications or delete your account.</p>
-      <p><strong>Notification Content:</strong> We only send race-related alerts (event start times, betting reminders, results). You will never receive marketing or promotional content.</p>
-      <p><strong>Times & Timezones:</strong> Race and session times from the data source are in UTC and are displayed in <strong>your browser's local timezone</strong>; countdowns and notifications fire at the official session times.</p>
-
-      <hr class="my-4">
-
-      <h2 class="section-title">6. Transparency & Credits</h2>
-      <ul class="feature-list">
-        <li><strong>Source Code:</strong> The application logic is open for review at our <a href="https://github.com/Meith0717/f1-betting-website" target="_blank" rel="noopener"><strong>GitHub Repository</strong></a>.</li>
-        <li><strong>AI Disclosure:</strong> This application was <strong>vibe-coded with Mistral Vibe</strong> (Mistral AI) and <strong>reviewed by Thierry Meiers</strong>.</li>
-        <li><strong>Data Source:</strong> Race schedule, driver and results data is provided by the free, open-source <a href="https://jolpi.ca" target="_blank" rel="noopener"><strong>Jolpica F1 API</strong> (api.jolpi.ca)</a>, the community successor to the Ergast API.</li>
-        <li><strong>Tech Stack:</strong> Python / Flask backend with SQLite storage; vanilla HTML/CSS/JS frontend; Web Push notifications via VAPID; installable as a Progressive Web App (PWA).</li>
-        <li><strong>Zero-Profit:</strong> This site is 100% free. No real money or gambling is permitted.</li>
-      </ul>
+      <p class="mt-2">Bets close 2 minutes before race start. Each season starts at 0 points; past seasons are kept in an archive (see §3).</p>
     </div>
   </div>
 
-  <div class="card footer-card mt-4">
+  <!-- 3. Privacy -->
+  <div class="card legal-section">
+    <div class="card-header">
+      <h2 class="card-title"><span class="legal-num">3</span> Privacy &amp; Data (GDPR)</h2>
+    </div>
+    <div class="card-content">
+      <p>Data processing is kept to the minimum needed for the game to function. The legal basis is GDPR Art. 6(1)(b) — processing required to provide the service you signed up for.</p>
+      <ul class="feature-list">
+        <li><strong>Infrastructure:</strong> self-hosted on a private server (personal hardware) located in Luxembourg.</li>
+        <li><strong>Data we store:</strong> username, hashed password, optional email address, last-login timestamp, a stable internal user ID (UUID), and — only if you enable them — push subscriptions. We never sell or share your data.</li>
+        <li><strong>Email:</strong> used solely for invitation mails and admin-sent password-reset mails. Never logged, never used for marketing.</li>
+        <li><strong>Logs:</strong> application and event logs record internal user IDs only — usernames and email addresses never appear in logs.</li>
+        <li><strong>Links:</strong> invite and password-reset links are single-use, expire after 24 hours and are then purged from the database.</li>
+        <li><strong>Security:</strong> sessions are cryptographically signed (HttpOnly, SameSite=Lax, Secure over HTTPS); passwords are stored as salted hashes.</li>
+      </ul>
+      <p><strong>Your rights (GDPR Art. 15–20):</strong> you may request access, rectification, erasure, restriction of processing, and data portability at any time via the contact below. You also have the right to lodge a complaint with the Luxembourg data protection authority (<strong>CNPD</strong>).</p>
+      <p><strong>Right to be forgotten (Art. 17):</strong> delete your account any time from your profile (password confirmation required). Your profile, email, password and push subscriptions are erased immediately. Past bets and archived season points remain only as anonymized entries keyed by your internal ID, displayed as &ldquo;Deleted User&rdquo;, and can no longer be linked to you (anonymized data is retained under Art. 17(3)).</p>
+      <p><strong>Third parties:</strong> race data comes from the free <a href="https://jolpi.ca" target="_blank" rel="noopener">Jolpica F1 API</a>, which receives only anonymous API calls — no personal data. Web Push notifications are delivered through your browser vendor's push service, so the subscription endpoint may be processed outside the EU. Outgoing mail is relayed by the configured SMTP provider.</p>
+    </div>
+  </div>
+
+  <!-- 4. Cookies -->
+  <div class="card legal-section">
+    <div class="card-header">
+      <h2 class="card-title"><span class="legal-num">4</span> Cookies</h2>
+    </div>
+    <div class="card-content">
+      <p>We use a single <strong>session cookie</strong> (strictly necessary) to keep you logged in and link your predictions to your account. If you tick <strong>"Remember me"</strong> at login it is stored for <strong>30 days</strong>; otherwise it expires when you close your browser. No tracking or marketing cookies are used. The installable PWA additionally caches static assets locally via a service worker — this never contains personal data.</p>
+    </div>
+  </div>
+
+  <!-- 5. Push -->
+  <div class="card legal-section">
+    <div class="card-header">
+      <h2 class="card-title"><span class="legal-num">5</span> Push Notifications</h2>
+    </div>
+    <div class="card-content">
+      <p>Optional <strong>Web Push notifications</strong> alert you about race weekends: weekend overview on the morning of the first practice session, qualifying start, race start, a one-hour betting reminder, and a results alert once a race is resolved.</p>
+      <p><strong>Opt-in only:</strong> tap <strong>"Add this device"</strong> in your profile and approve the browser permission prompt. You can remove any device at any time from the device list in your profile.</p>
+      <p><strong>Data stored:</strong> per registered device we store the push endpoint, its cryptographic keys, a device name you can recognize, and a registration date — linked to your internal user ID. Subscription data is removed when you remove a device or delete your account.</p>
+      <p><strong>Content:</strong> only race-related alerts — never marketing or promotional content.</p>
+      <p><strong>Times:</strong> all times come from the data source in UTC and are displayed in <strong>your browser's local timezone</strong>; alerts fire at the official session times.</p>
+    </div>
+  </div>
+
+  <!-- 6. Transparency -->
+  <div class="card legal-section">
+    <div class="card-header">
+      <h2 class="card-title"><span class="legal-num">6</span> Transparency &amp; Credits</h2>
+    </div>
+    <div class="card-content">
+      <ul class="feature-list">
+        <li><strong>Source code:</strong> open for review on <a href="https://github.com/Meith0717/f1-betting-website" target="_blank" rel="noopener">GitHub</a>.</li>
+        <li><strong>AI disclosure:</strong> vibe-coded with <strong>Mistral Vibe</strong> (Mistral AI), reviewed by Thierry Meiers.</li>
+        <li><strong>Data source:</strong> <a href="https://jolpi.ca" target="_blank" rel="noopener">Jolpica F1 API</a> (api.jolpi.ca), the community successor to the Ergast API.</li>
+        <li><strong>Tech stack:</strong> Python / Flask backend with SQLite storage; vanilla HTML/CSS/JS frontend; Web Push via VAPID; installable as a PWA.</li>
+        <li><strong>Zero-profit:</strong> 100% free — no real money, no gambling. The service is provided as-is, without warranty, and may be unavailable or change at any time.</li>
+      </ul>
+      <p>This notice may be updated from time to time; the version above always reflects the current text.</p>
+    </div>
+  </div>
+
+  <!-- Contact -->
+  <div class="card legal-section">
+    <div class="card-header">
+      <h2 class="card-title"><span class="legal-num">7</span> Contact</h2>
+    </div>
     <div class="card-content text-center">
-      <h3 class="section-title" >Mentions Légales / Contact</h3>
-      <p class="text-muted small">
-        <strong>Editeur:</strong> Thierry Meiers<br>
+      <p class="text-muted small mb-2">
+        <strong>Éditeur:</strong> Thierry Meiers<br>
         <strong>Localisation:</strong> Contern, LU<br>
-        <strong>Contact:</strong> f1betting@icloud.com</p>
-      <div class="mt-2">
-        <a href="https://github.com/Meith0717/f1-betting-website" target="_blank" class="btn btn-sm btn-outline-dark">
-          {{ icons.icon('flag') }} View on GitHub
-        </a>
-      </div>
-      <p class="text-muted mt-3" >
-        © 2026 F1 Betting Game | Privately Hosted | Version 1.3
+        <strong>Contact:</strong> f1betting@icloud.com
       </p>
+      <a href="https://github.com/Meith0717/f1-betting-website" target="_blank" rel="noopener" class="btn btn-sm btn-outline-dark">
+        {{ icons.icon('flag') }} View on GitHub
+      </a>
+      <p class="text-muted mt-3 mb-0">© 2026 F1 Betting Game | Privately Hosted | Version 1.4</p>
     </div>
   </div>
+
 </div>
 
 {% endblock %}
