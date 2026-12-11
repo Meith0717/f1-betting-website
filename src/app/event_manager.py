@@ -279,6 +279,39 @@ class EventManager:
             )
         return self._localize(tz, candidate).astimezone(timezone_utils.utc_timezone)
 
+    def _next_monday_9am(self) -> datetime:
+        """Next Monday 09:00 in the server's local timezone, as UTC-aware."""
+        tz = timezone_utils.local_timezone
+        naive = timezone_utils.utc_now().astimezone(tz).replace(tzinfo=None)
+        days_ahead = (0 - naive.weekday()) % 7  # Monday == 0
+        candidate = (naive + timedelta(days=days_ahead)).replace(
+            hour=9, minute=0, second=0, microsecond=0
+        )
+        if candidate <= naive:
+            candidate = (naive + timedelta(days=7)).replace(
+                hour=9, minute=0, second=0, microsecond=0
+            )
+        return self._localize(tz, candidate).astimezone(timezone_utils.utc_timezone)
+
+    def _schedule_new_season_push(self, year: str) -> None:
+        """Schedule a 'New Season Starts' push for all users at Monday 09:00
+        server-local, when a new season's calendar has just been pulled."""
+        from .services.notification_service import notification_service
+        trigger = self._next_monday_9am()
+        self.schedule_event(
+            f"new_season_{year}",
+            trigger,
+            lambda eid, d: notification_service.send_race_notification(d),
+            {
+                "race_id": f"season_{year}",
+                "race_name": f"Season {year}",
+                "session_type": "Season",
+                "offset": "new_season",
+                "season_year": year,
+            },
+        )
+        logger.info("Scheduled 'New Season Starts' push for %s (Monday 09:00 local)", trigger)
+
     def run_maintenance_job(self) -> None:
         """Refresh the pinned season's race schedule and drivers from the F1 API.
         Never switches season — that is a manual admin action only."""
@@ -292,13 +325,16 @@ class EventManager:
             # New season calendar arrived after a manual switch (schedule was
             # empty) -> notify the admins
             if schedule_was_empty and race_data_manager.get_all_races():
-                from .services.notification_service import notification_service
+                from .services.notification_service import notification_service, message
                 year = race_data_manager.get_season_year()
                 logger.info("New season calendar pulled for %s — notifying admins", year)
-                notification_service.send_admin_notification(
-                    f"Season {year} calendar loaded",
-                    f"The {year} F1 calendar was pulled ({len(race_data_manager.get_all_races())} races). Betting is open.",
+                title, body = message(
+                    "admin_new_season",
+                    season_year=year,
+                    race_count=len(race_data_manager.get_all_races()),
                 )
+                notification_service.send_admin_notification(title, body)
+                self._schedule_new_season_push(year)
         if race_data_manager.update_drivers_from_api():
             logger.info("Drivers refreshed from F1 API")
             resolution_service.refresh_driver_teams()

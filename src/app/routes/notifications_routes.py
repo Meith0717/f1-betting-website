@@ -99,9 +99,11 @@ def remove_all_subscriptions():
 @admin_required
 def admin_send_test():
     data = request.form or (request.get_json(silent=True) or {})
+    from ..services.notification_service import message as render_message
+    _t, _b = render_message("admin_test_dashboard")
     username = data.get("username")
-    title = data.get("title", "Test Notification")
-    message = data.get("message", "This is a test push notification")
+    title = data.get("title", _t)
+    message = data.get("message", _b)
 
     if not username or not user_service.exists(username):
         flash("User not found", "error")
@@ -118,9 +120,11 @@ def admin_send_test():
 @notifications_bp.route("/admin/send-all", methods=["POST"])
 @admin_required
 def admin_send_to_all():
+    from ..services.notification_service import message as render_message
+    _t, _b = render_message("admin_broadcast")
     data = request.form or (request.get_json(silent=True) or {})
-    title = data.get("title", "Important Update")
-    message = data.get("message", "Check out the latest F1 news!")
+    title = data.get("title", _t)
+    message = data.get("message", _b)
 
     result = push_manager.send_to_all(title, message)
     total_users = len(push_manager.get_all_subscriptions())

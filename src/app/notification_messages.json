@@ -1,0 +1,78 @@
+{
+  "_readme": "Push notification message templates. Edit freely — changes are picked up without restart (mtime cache). Placeholders use {curly_braces} and are filled from the event data; unknown placeholders are left as-is. Override the file location with the NOTIFICATION_MESSAGES_PATH env var.",
+  "_placeholders": {
+    "race_name": "Display name of the race/weekend (e.g. \"Monaco GP\")",
+    "race_id": "Internal race id (e.g. \"monaco_gp_2027\")",
+    "session_type": "Session label (\"Race\", \"Qualifying\", \"Weekend\", \"Season\", ...)",
+    "offset": "Event kind (\"start\", \"1h_before\", \"results_ready\", \"weekend_overview\", \"new_season\")",
+    "schedule": "Formatted weekend session schedule (weekend_overview only)",
+    "season_year": "Season year as string (e.g. \"2027\")",
+    "race_count": "Number of races in the pulled calendar (admin_new_season only)",
+    "username": "Target username (admin_test only)"
+  },
+  "qualifying_start": {
+    "description": "Qualifying session starts. Placeholders: {session_type}, {race_name}",
+    "title": "{session_type} Starting Now",
+    "body": "{race_name} {session_type} is starting."
+  },
+  "race_start": {
+    "description": "Race starts (bets closed 2 min before). Placeholders: {session_type}, {race_name}",
+    "title": "{session_type} Starting Now",
+    "body": "{race_name} race is starting NOW!"
+  },
+  "bet_reminder": {
+    "description": "1 hour before race start. Placeholders: {race_name}",
+    "title": "Last Chance to Bet - {race_name}",
+    "body": "Race starts in 1 hour. Place your bets now!"
+  },
+  "results_ready": {
+    "description": "Official results resolved. Placeholders: {race_name}",
+    "title": "Results Available - {race_name}",
+    "body": "Official results are in — check your points on the leaderboard!"
+  },
+  "weekend_overview": {
+    "description": "Weekend schedule, 09:00 on FP1 day. Placeholders: {race_name}, {schedule}",
+    "title": "Race Weekend - {race_name}",
+    "body": "Race weekend schedule: {schedule}"
+  },
+  "weekend_overview_no_schedule": {
+    "description": "Weekend overview when no session schedule is available. Placeholders: {race_name}",
+    "title": "Race Weekend - {race_name}",
+    "body": "{race_name} race weekend starts with FP1."
+  },
+  "new_season": {
+    "description": "New season calendar detected, sent Monday 09:00. Placeholders: {season_year}",
+    "title": "New Season Starts",
+    "body": "The {season_year} F1 season is here — new race calendar is live. Place your first bet!"
+  },
+  "new_season_no_year": {
+    "description": "New season push when the year is unknown. No placeholders",
+    "title": "New Season Starts",
+    "body": "A new F1 season is here — new race calendar is live. Place your first bet!"
+  },
+  "fallback": {
+    "description": "Generic fallback for unknown event types. Placeholders: {race_name}, {session_type}",
+    "title": "F1 Notification: {race_name}",
+    "body": "{session_type} event for {race_name}"
+  },
+  "admin_new_season": {
+    "description": "Admin-only push when a new season calendar is pulled. Placeholders: {season_year}, {race_count}",
+    "title": "Season {season_year} calendar loaded",
+    "body": "The {season_year} F1 calendar was pulled ({race_count} races). Betting is open."
+  },
+  "admin_test": {
+    "description": "Per-user test push from /admin/users. Placeholders: {username}",
+    "title": "Test Notification",
+    "body": "Hello {username}! This is a test notification from the admin."
+  },
+  "admin_test_dashboard": {
+    "description": "Default text for the dashboard test push (no placeholders)",
+    "title": "Test Notification",
+    "body": "This is a test push notification"
+  },
+  "admin_broadcast": {
+    "description": "Default title/body for the send-to-all broadcast (no placeholders)",
+    "title": "Important Update",
+    "body": "Check out the latest F1 news!"
+  }
+}

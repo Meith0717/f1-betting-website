@@ -118,6 +118,17 @@ def database_path() -> str:
     return os.path.normpath(_get("DATABASE_PATH") or os.path.join(data_dir(), "app.db"))
 
 
+# -- Push notification message templates --------------------------------------
+
+_MESSAGES_FILE = os.path.join(os.path.dirname(__file__), "..", "notification_messages.json")
+
+
+def notification_messages_path() -> str:
+    """Path of the push-notification message templates JSON.
+    Env override: NOTIFICATION_MESSAGES_PATH."""
+    return os.path.normpath(_get("NOTIFICATION_MESSAGES_PATH") or _MESSAGES_FILE)
+
+
 # -- Mail (SMTP) --------------------------------------------------------------
 
 def mail_host() -> Optional[str]:

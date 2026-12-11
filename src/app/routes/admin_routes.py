@@ -371,10 +371,12 @@ def send_test_notification(username):
     if not _require_user(username):
         return redirect(url_for("admin.admin_users"))
 
+    from ..services.notification_service import message
+    title, body = message("admin_test", username=username)
     result = push_manager.send_to_user(
         username,
-        "Test Notification",
-        f"Hello {username}! This is a test notification from the admin.",
+        title,
+        body,
         data={"test": True, "from_admin": True},
     )
 
