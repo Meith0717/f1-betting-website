@@ -88,6 +88,10 @@
             <span class="nav-text">Login</span>
           </a>
           {% endif %}
+          <a href="{{ url_for('main.legal_notice') }}" class="nav-link {% if request.endpoint == 'main.legal_notice' %}active{% endif %}" title="Legal Notice & Terms">
+            <span class="nav-icon">{{ icons.icon('scale') }}</span>
+            <span class="nav-text">Legal Notice</span>
+          </a>
         </div>
       </div>
     </nav>
@@ -161,17 +165,6 @@
       {% endfor %} {% endif %} {% endwith %} {% block content %}{% endblock %}
     </div>
     
-    <!-- Persistent Footer with Legal Notice -->
-    <footer class="app-footer">
-      <div class="container">
-        <div class="footer-content">
-          <a href="{{ url_for('main.legal_notice') }}" class="footer-link" title="View legal information and terms">
-            Legal Notice & Terms
-          </a>
-        </div>
-      </div>
-    </footer>
-
     <!-- Bottom tab bar (mobile app navigation) -->
     {% if 'username' in session %}
     <nav class="tab-bar">
