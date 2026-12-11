@@ -6,6 +6,7 @@ from .mail_service import MailService, mail_service
 from .invite_service import InviteService, invite_service
 from .password_reset_service import PasswordResetService, password_reset_service
 from .archive_service import ArchiveService, archive_service
+from .settings_service import SettingsService, settings_service
 from .view_models import build_betting_dashboard, build_overview_context, race_summary
 
 __all__ = [
@@ -25,6 +26,8 @@ __all__ = [
     "password_reset_service",
     "ArchiveService",
     "archive_service",
+    "SettingsService",
+    "settings_service",
     "build_betting_dashboard",
     "build_overview_context",
     "race_summary",

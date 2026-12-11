@@ -8,6 +8,32 @@
   {% set icon = 'calendar' %}
   {% include '_page_header.html' %}
 
+  <!-- Season (manual switch: archive pinned season, move to next year) -->
+  <div class="card mobile-admin-section">
+    <div class="card-header">
+      <h2 class="card-title">{{ icons.icon('flag') }} Season Control</h2>
+    </div>
+    <div class="card-content">
+      <p class="notif-description">Current: {{ season_year or '—' }} &middot; Next: {{ next_season_year or '—' }}</p>
+      <div class="mobile-admin-actions">
+        <form method="POST" action="{{ url_for('admin.switch_season') }}" class="action-form"
+              onsubmit="return confirm('Archive the current season (see Leaderboard) and switch to the next season?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-primary btn-block" {% if not can_switch %}disabled{% endif %}>
+            {{ icons.icon('flag') }} Switch season
+          </button>
+        </form>
+        {% if not can_switch %}
+          {% if next_race %}
+          <p class="notif-description">Cannot switch: {{ next_race.name }} is still upcoming — wait until the season is over.</p>
+          {% else %}
+          <p class="notif-description">Waiting for the new season's calendar — the weekly refresh pulls it automatically.</p>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
   <!-- Data Management -->
   <div class="card mobile-admin-section">
     <div class="card-header">

@@ -10,18 +10,6 @@ from ..timezone_utils import timezone_utils
 from .user_service import user_service
 
 
-def season_view_state(race_manager, archive_service) -> str:
-    """Derived season state for the UI — exactly two states:
-    - 'closed': the actual season was archived (its year is in the archive;
-      with a wiped calendar after a purge, any archive counts)
-    - 'active': the season is not archived (normal loop, or fresh install)
-    """
-    year = race_manager.get_season_year()
-    if year:
-        return "closed" if archive_service.has_season(year) else "active"
-    return "closed" if archive_service.get_season_years() else "active"
-
-
 def race_summary(race: Dict) -> Dict:
     """Minimal race dict for bet form templates."""
     return {

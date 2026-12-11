@@ -44,6 +44,11 @@ def create_app():
     from .services.user_service import backfill_user_ids
     backfill_user_ids(bet_service, user_service)
 
+    # One-time settings migration: pin the season from the stored schedule,
+    # fold a legacy 'mail_config' store into settings (idempotent)
+    from .services.settings_service import settings_service
+    settings_service.migrate(race_data_manager)
+
     # Import and register blueprints from routes package
     from .routes import (
         main_bp, auth_bp, admin_bp, betting_bp, notifications_bp, system_bp,
@@ -103,7 +108,7 @@ def create_app():
     from .event_manager import event_manager
 
     event_manager.start()
+    event_manager.start_race_push_job()
     event_manager.start_maintenance_job()
-    event_manager.start_weekly_refresh()
 
     return app

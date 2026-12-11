@@ -52,7 +52,7 @@ def test_reset_archives_weekend_totals(app):
     with app.app_context():
         _seed_races()
         _seed_bets()
-        assert bet_service.reset_for_new_season() is True
+        assert _archive_and_clear() is True
 
         # live bets are gone
         assert bet_service.load_all()["race_bets"] == {}
@@ -76,14 +76,14 @@ def test_archived_season_is_never_overwritten(app):
     with app.app_context():
         _seed_races()
         _seed_bets()
-        assert bet_service.reset_for_new_season() is True
+        assert _archive_and_clear() is True
         first = archive_service.get_season("2026")
 
         # a second rollover with same-year bets must NOT touch the archived season
         bet_service.save_all({"race_bets": {
             "bahrain_2026:Race": _pool("resolved", {"UID_C": _bet(7)}),
         }, "metadata": {}})
-        assert bet_service.reset_for_new_season() is True
+        assert _archive_and_clear() is True
         assert archive_service.get_season("2026") == first
         assert "UID_C" not in archive_service.get_season("2026")["races"]["bahrain_2026"]["totals"]
 
@@ -100,7 +100,7 @@ def test_archive_falls_back_when_race_not_in_schedule(app):
         bet_service.save_all({"race_bets": {
             "abu_dhabi_2026:Race": _pool("resolved", {"UID_A": _bet(8)}),
         }, "metadata": {}})
-        assert bet_service.reset_for_new_season() is True
+        assert _archive_and_clear() is True
         race = archive_service.get_season("2026")["races"]["abu_dhabi_2026"]
         assert race["totals"] == {"UID_A": 8}
         assert race["name"] == "abu_dhabi_2026" and race["round"] is None
@@ -109,10 +109,21 @@ def test_archive_falls_back_when_race_not_in_schedule(app):
         bet_service.save_all({"race_bets": {}, "metadata": {}})
 
 
+def _archive_and_clear():
+    """Test helper: archive current resolved bets (with current schedule headers) and clear them."""
+    from app.race_data_manager import race_data_manager as rdm
+    data = bet_service.load_all()
+    if not data.get("race_bets"):
+        return False
+    archive_service.archive_from_bets(data, rdm.get_all_races())
+    bet_service.save_all({"race_bets": {}, "metadata": {}})
+    return True
+
+
 def test_empty_bets_archive_nothing(app):
     with app.app_context():
         bet_service.save_all({"race_bets": {}, "metadata": {}})
-        assert bet_service.reset_for_new_season() is False
+        assert _archive_and_clear() is False
         assert archive_service.get_season_years() == []
 
 
@@ -124,7 +135,7 @@ def test_history_page_renders_deleted_user(app, client):
         bet_service.save_all({"race_bets": {
             "bahrain_2026:Race": _pool("resolved", {uid: _bet(5), "GHOST": _bet(3)}),
         }, "metadata": {}})
-        assert bet_service.reset_for_new_season() is True
+        assert _archive_and_clear() is True
         # account deleted after archiving -> uuid has no name
         user_service.delete("hist_user")
 
@@ -293,10 +304,9 @@ def test_history_empty_archived_season_no_crash(app, client):
         archive_service._store.save({"seasons": {}})
 
 
-def test_overview_state_after_purge_shows_archive_rank(app, client):
-    """Purge season data -> 'closed' with archive: rank card from the archive + archive link.
+def test_overview_after_purge_shows_archive_rank(app, client):
+    """Purge season data -> rank/hero from the archive (no live schedule).
     No archive at all -> 'break' card."""
-    from app.services.view_models import season_view_state
     from app.race_data_manager import race_data_manager as rdm
 
     with app.app_context():
@@ -310,12 +320,12 @@ def test_overview_state_after_purge_shows_archive_rank(app, client):
             "user_bets": {uid: {"drivers": [], "fastest_lap": None, "perfect_podium": 0, "points_awarded": 7, "created_at": ""}}}}, "metadata": {}})
 
         # before purge, season not archived -> active
-        assert season_view_state(rdm, archive_service) == "active"
+        assert not archive_service.has_season(rdm.get_season_year() or "")
 
         # purge -> archive exists, schedule wiped -> still 'closed', rank from archive
-        assert bet_service.reset_for_new_season() is True
+        assert _archive_and_clear() is True
         rdm.clear_schedule()
-        assert season_view_state(rdm, archive_service) == "closed"  # season archived by the purge
+        assert archive_service.has_season("2026")  # season archived by the purge
 
         client.post("/login", data={"username": "ov_user", "password": "pw"})
         html = client.get("/").data.decode()
@@ -328,7 +338,7 @@ def test_overview_state_after_purge_shows_archive_rank(app, client):
         # fresh install: no schedule, no archive -> break
         rdm.save_races({"races": []})
         archive_service._store.save({"seasons": {}})
-        assert season_view_state(rdm, archive_service) == "active"  # fresh install: nothing archived
+        assert not archive_service.has_season(rdm.get_season_year() or "")  # fresh install: nothing archived
         html = client.get("/").data.decode()
         assert "rank-card" not in html and "Season Break" in html  # no next race -> hero only
 
@@ -369,14 +379,18 @@ def test_switch_season_blocked_while_race_upcoming(app, client):
         bet_service.save_all({"race_bets": {}, "metadata": {}})
 
 
-def test_switch_season_no_new_data_archives_nothing(app, client, monkeypatch):
-    """No new season data -> the current season is NOT archived, bets stay."""
+def test_switch_season_archives_then_pulls_next_year(app, client, monkeypatch):
+    """Pinned season over (no upcoming race) -> archive old season, clear bets,
+    increment pin, clear season data — even if the next year's calendar is not
+    pullable yet (the weekly refresh fetches it later)."""
     from app.race_data_manager import race_data_manager as rdm
+    from app.services.settings_service import settings_service
     from datetime import timedelta
     from app.timezone_utils import timezone_utils
 
     with app.app_context():
         archive_service._store.save({"seasons": {}})
+        settings_service._store.save({"season": "2026", "mail": {}})
         us = _admin_client(client)
         uid = us.id_of("adm")
         past = timezone_utils.utc_now() - timedelta(days=5)
@@ -385,33 +399,68 @@ def test_switch_season_no_new_data_archives_nothing(app, client, monkeypatch):
         bet_service.save_all({"race_bets": {"test_2026:Race": {
             "status": "resolved", "resolved_at": "2026-01-01T00:00:00+00:00",
             "user_bets": {uid: {"drivers": [], "fastest_lap": None, "perfect_podium": 0, "points_awarded": 4, "created_at": ""}}}}, "metadata": {}})
-        # pull finds the same season (offline / unchanged) -> nothing archived
-        assert bet_service.switch_season() == "no-new-data"
-        assert archive_service.get_season_years() == []
-        assert bet_service.load_all()["race_bets"] != {}
 
-        # new season data appears (2027) -> archive old + clear bets
-        def fake_pull():
-            rdm.save_races({"races": [{"id": "bahrain_2027", "name": "Bahrain GP", "round": 1,
-                                       "date": (timezone_utils.utc_now() - timedelta(days=1)).date().isoformat(), "time": "15:00:00Z", "sessions": []}]})
-        # note: blocked-check uses the pre-pull schedule; make the 2027 race past so re-switch is not blocked
-            return True
-        monkeypatch.setattr(rdm, "update_races_from_api", fake_pull)
+        # next year's calendar not available yet -> still switches, schedule kept
+        monkeypatch.setattr(rdm, "fetch_season_schedule", lambda year: None)
         assert bet_service.switch_season() == "opened"
         assert archive_service.get_season_years() == ["2026"]
         assert archive_service.get_season("2026")["races"]["test_2026"]["totals"] == {uid: 4}
+        assert archive_service.get_season("2026")["races"]["test_2026"]["name"] == "Test GP"
         assert bet_service.load_all()["race_bets"] == {}
-        from app.services.view_models import season_view_state
-        assert season_view_state(rdm, archive_service) == "active"  # 2027 not archived
+        assert settings_service.get_season() == "2027"
+        assert rdm.get_all_races() == []  # season data cleared until the new pull
 
-        # switching again with no further new data -> no double archive
-        monkeypatch.setattr(rdm, "update_races_from_api", lambda: True)
-        assert bet_service.switch_season() == "no-new-data"
-        assert archive_service.get_season_years() == ["2026"]
+        # weekly refresh later pulls the pinned 2027 season -> schedule swapped
+        monkeypatch.setattr(rdm, "fetch_f1_api_data", lambda: {"MRData": {"RaceTable": {"Races": [{
+            "season": "2027", "round": "1", "raceName": "Bahrain GP",
+            "date": past.date().isoformat(), "time": "15:00:00Z",
+            "Circuit": {"circuitName": "Sakhir", "Location": {"locality": "Sakhir", "country": "Bahrain"}},
+        }]}}})
+        assert rdm.update_races_from_api() is True
+        assert rdm.get_season_year() == "2027"
+        assert [r["id"] for r in rdm.get_all_races()] == ["bahrain_gp_2027"]
+        assert not archive_service.has_season("2027")  # 2027 not archived
 
         us.delete("adm")
         archive_service._store.save({"seasons": {}})
+        settings_service._store.save({"season": None, "mail": {}})
         rdm.save_races({"races": []})
+
+
+def test_switch_season_next_year_already_archived_keeps_everything(app, client, monkeypatch):
+    """Regression: if the next year is already archived, the pinned season, the
+    stored schedule and the live bets must all stay untouched."""
+    from app.race_data_manager import race_data_manager as rdm
+    from app.services.settings_service import settings_service
+    from datetime import timedelta
+    from app.timezone_utils import timezone_utils
+
+    with app.app_context():
+        us = _admin_client(client)
+        uid = us.id_of("adm")
+        past = timezone_utils.utc_now() - timedelta(days=5)
+        settings_service._store.save({"season": "2026", "mail": {}})
+        rdm.save_races({"races": [{"id": "test_2026", "name": "Test GP", "round": 1,
+                                   "date": past.date().isoformat(), "time": "14:00:00Z", "sessions": []}]})
+        bet_service.save_all({"race_bets": {"test_2026:Race": {
+            "status": "resolved", "resolved_at": "2026-01-01T00:00:00+00:00",
+            "user_bets": {uid: {"drivers": [], "fastest_lap": None, "perfect_podium": 0, "points_awarded": 4, "created_at": ""}}}}, "metadata": {}})
+        archive_service._store.save({"seasons": {"2027": {"races": {}}}})  # 2027 already archived
+
+        monkeypatch.setattr(rdm, "fetch_season_schedule", lambda year: [
+            {"id": "bahrain_2027", "name": "Bahrain GP", "round": 1,
+             "date": past.date().isoformat(), "time": "15:00:00Z", "sessions": []}])
+        assert bet_service.switch_season() == "no-new-data"
+        assert settings_service.get_season() == "2026"       # pin unchanged
+        assert [r["id"] for r in rdm.get_all_races()] == ["test_2026"]  # schedule untouched
+        assert bet_service.load_all()["race_bets"] != {}    # bets intact, links unbroken
+        assert archive_service.get_season_years() == ["2027"]
+
+        us.delete("adm")
+        archive_service._store.save({"seasons": {}})
+        settings_service._store.save({"season": None, "mail": {}})
+        rdm.save_races({"races": []})
+        bet_service.save_all({"race_bets": {}, "metadata": {}})
 
 
 def test_leaderboard_includes_deleted_users(app, client):

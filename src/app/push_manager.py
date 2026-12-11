@@ -210,6 +210,22 @@ class PushManager:
 
         return {"success": failed == 0, "sent": sent, "failed": failed, "errors": errors}
 
+    def send_to_admins(self, title: str, body: str, data: Dict = None, url: str = None) -> Dict:
+        """Send a push notification to all subscribed admin users."""
+        from .services.user_service import user_service
+        if not PYWEBPUSH_AVAILABLE:
+            return {"success": False, "sent": 0, "failed": 0, "error": "pywebpush not installed"}
+        sent_total = failed_total = 0
+        errors_total = []
+        for name, u in user_service.load_all().items():
+            if not u.get("is_admin"):
+                continue
+            r = self.send_to_user(name, title, body, data, url)
+            sent_total += r.get("sent", 0)
+            failed_total += r.get("failed", 0)
+            errors_total.extend(r.get("errors", []))
+        return {"success": failed_total == 0, "sent": sent_total, "failed": failed_total, "errors": errors_total}
+
     def send_to_all(self, title: str, body: str, data: Dict = None, url: str = None) -> Dict:
         """Send a push notification to all subscribed users."""
         if not PYWEBPUSH_AVAILABLE:

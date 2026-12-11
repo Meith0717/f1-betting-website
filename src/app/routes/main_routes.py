@@ -70,13 +70,13 @@ def index():
         )
         overview["user_score"] = user_service.get_score(username)
 
-        from ..services.view_models import season_view_state
-        view_state = season_view_state(race_data_manager, archive_service)
-        # In 'closed' the rank card shows the last archived season's rank/score;
-        # in 'active' the live ones
+        # Rank card + hero show the last archived season when there is no live
+        # season data (empty schedule after a switch, or pinned season archived);
+        # otherwise the live standings
+        pin_year = race_data_manager.get_season_year()
         archive_years = archive_service.get_season_years()
-        if view_state == "closed" and archive_years:
-            # closed: rank card + hero show the last archived season
+        races = race_data_manager.get_all_races()
+        if archive_years and (not races or (pin_year and archive_service.has_season(pin_year))):
             season_year = archive_years[0]
             av = _archive_view(season_year)
             leaderboard = [
@@ -91,11 +91,10 @@ def index():
             overview["user_score"] = totals.get(uid, 0) if uid else 0
             rank = next((i + 1 for i, (u, _) in enumerate(board) if u == uid), None)
         else:
-            season_year = race_data_manager.get_season_year() if view_state == "closed" else None
+            season_year = None
         return render_template(
             "user/overview.html",
             username=username,
-            view_state=view_state,
             season_year=season_year,
             is_admin=user_service.is_admin(username),
             users=users,

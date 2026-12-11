@@ -21,7 +21,7 @@ def isolated_data_files(tmp_path_factory):
     from app.core.db import Database, SqliteStore
     from app.services import (
         bet_service, user_service, resolution_service, invite_service, mail_service,
-        password_reset_service, archive_service,
+        password_reset_service, archive_service, settings_service,
     )
     from app.push_manager import push_manager
     from app.race_data_manager import race_data_manager
@@ -33,7 +33,8 @@ def isolated_data_files(tmp_path_factory):
     # both link services share the unified 'links' store
     invite_service._store = SqliteStore("links", default={"links": {}}, db=db)
     password_reset_service._store = SqliteStore("links", default={"links": {}}, db=db)
-    mail_service._store = SqliteStore("mail_config", default={"smtp": {}}, db=db)
+    mail_service._settings._store = SqliteStore("settings", default={"season": None, "mail": {}}, db=db)
+    settings_service._store = SqliteStore("settings", default={"season": None, "mail": {}}, db=db)
     archive_service._store = SqliteStore("archive", default={"seasons": {}}, db=db)
     race_data_manager._races_store = SqliteStore("races", default={"races": []}, db=db)
     race_data_manager._canceled_store = SqliteStore("canceled", default={"canceled_race_ids": []}, db=db)

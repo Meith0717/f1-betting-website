@@ -1,8 +1,8 @@
 """
 Mail service — sends emails over a configurable SMTP server.
 
-Settings are stored in the SQLite 'mail_config' store (admin UI) and can be
-overridden/fallback via env vars: MAIL_HOST, MAIL_PORT, MAIL_USER,
+Settings live in the 'settings' SQLite store under "mail" (admin UI) and can
+be overridden/fallback via env vars: MAIL_HOST, MAIL_PORT, MAIL_USER,
 MAIL_PASSWORD, MAIL_FROM, MAIL_USE_TLS.
 """
 
@@ -11,7 +11,7 @@ import ssl
 from email.message import EmailMessage
 from typing import Dict, Optional
 
-from ..core import SqliteStore, config
+from ..core import config
 from ..core.db import store_lock
 from ..core.logger import get_logger
 
@@ -21,14 +21,19 @@ logger = get_logger(__name__)
 class MailService:
     """SMTP mailer with persisted settings and env fallback."""
 
-    def __init__(self, store: SqliteStore = None):
-        self._store = store or SqliteStore("mail_config", default={"smtp": {}})
+    def __init__(self, settings=None):
+        # settings: SettingsService-like object (defaults to the singleton);
+        # tests can inject a fake.
+        if settings is None:
+            from .settings_service import settings_service
+            settings = settings_service
+        self._settings = settings
 
     # -- Settings -----------------------------------------------------------
 
     def get_effective(self) -> Dict:
         """Stored settings, falling back to MAIL_* env vars."""
-        stored = self._store.load().get("smtp", {})
+        stored = self._settings.get_mail()
         return {
             "host": stored.get("host") or config.mail_host() or "",
             "port": int(stored.get("port") or config.mail_port() or 587),
@@ -49,17 +54,17 @@ class MailService:
              from_address: str, use_tls: bool) -> bool:
         """Save settings; an empty password keeps the stored one."""
         with store_lock():
-            current = self._store.load().get("smtp", {})
+            current = self._settings.get_mail()
             if not password:
                 password = current.get("password", "")
-            self._store.save({"smtp": {
+            self._settings.save_mail({
                 "host": host.strip(),
                 "port": int(port),
                 "username": username.strip(),
                 "password": password,
                 "from_address": from_address.strip(),
                 "use_tls": bool(use_tls),
-            }})
+            })
         return True
 
     def is_configured(self) -> bool:

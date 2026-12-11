@@ -60,6 +60,15 @@ class NotificationService:
             logger.warning("Failed to send push notification: %s", title)
         return result.get("success", False)
 
+    def send_admin_notification(self, title: str, body: str, url: str = "/admin/races") -> bool:
+        """Push a notification to all subscribed admins (e.g. new season calendar pulled)."""
+        if not self._push:
+            return False
+        result = self._push.send_to_admins(title, body, data={"type": "admin"}, url=url)
+        if not result.get("success") and result.get("failed", 0) > 0:
+            logger.warning("Failed to send admin push notification: %s", title)
+        return result.get("success", False)
+
     def send_results_notification(self, race_id: str, race_name: str = None) -> bool:
         """Announce that official results for a race are available.
         Called once, at the moment a session transitions to resolved."""

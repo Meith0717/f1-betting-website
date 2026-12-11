@@ -30,33 +30,6 @@
     </div>
   </div>
 
-  <!-- Season switch (one action: archive current season, then pull new data) -->
-  <div class="card mobile-admin-section">
-    <div class="card-header">
-      <h2 class="card-title">{{ icons.icon('flag') }} Season {{ season_year or '—' }}</h2>
-      <div class="race-meta">
-        {% if season_state == 'active' %}
-        <span class="admin-badge">active</span>
-        {% else %}
-        <span class="regular-badge">closed</span>
-        {% endif %}
-      </div>
-    </div>
-    <div class="card-content">
-      <div class="mobile-admin-actions">
-        <form method="POST" action="{{ url_for('admin.switch_season') }}" class="action-form"
-              onsubmit="return confirm('Archive the current season (see History) and pull new calendar data?');">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="btn btn-primary btn-block" {% if not can_switch %}disabled{% endif %}>
-            {{ icons.icon('flag') }} Archive season & pull new data
-          </button>
-        </form>
-        {% if not can_switch %}
-        <p class="notif-description">Cannot switch: {{ next_race.name }} is still upcoming — wait until the season is over.</p>
-        {% endif %}
-      </div>
-    </div>
-  </div>
 
   <!-- Sub-page table -->
   <div class="card admin-section">

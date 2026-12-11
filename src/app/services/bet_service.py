@@ -40,47 +40,35 @@ class BetService:
         self._race_manager = race_manager  # injected to avoid circular import
         self._user_service = None  # injected: username <-> stable user id
 
-    def reset_for_new_season(self) -> bool:
-        """Archive all bets, then delete them at season rollover — each season
-        starts at 0 points. The archive keeps per-weekend totals per user id
-        (immutable per season); the app.db file itself remains the full backup.
-        Returns False when already empty."""
-        with store_lock():
-            data = self.load_all()
-            if not data.get("race_bets"):
-                return False
-            races = self._race_manager.get_all_races() if self._race_manager else []
-            archive_service.archive_from_bets(data, races)
-            self.save_all({
-                "race_bets": {},
-                "metadata": {"created_at": timezone_utils.now_iso(), "version": "1.0"},
-            })
-        logger.info("Bets archived and store reset for the new season")
-        return True
-
     def set_race_manager(self, race_manager) -> None:
         """Inject the race manager (called after both are constructed)."""
         self._race_manager = race_manager
 
     def switch_season(self) -> str:
-        """The ONE season-switch action. All conditions must hold before anything
-        is archived: no race upcoming AND new calendar data with a different,
-        unarchived season year. Only then are the old bets archived (immutable)
-        and the live bets deleted. Otherwise nothing is touched.
-        Returns 'blocked' (race upcoming), 'opened' (switch done), or
-        'no-new-data' (nothing archived).
+        """The ONE season-switch action — MANUAL ONLY (admin button; the weekly
+        refresh never calls this). The app is pinned to one season; the only legal
+        jump is to the next year. Condition: no race upcoming in the pinned
+        season (and the next year not archived yet). Then, under one lock:
+        archive old bets (immutable, with the OLD schedule's headers), clear live
+        bets, increment the pin and clear the whole season data (races, drivers,
+        canceled) — and try to pull the new calendar. If the pull fails, the season
+        data stays empty until the weekly refresh pulls the pinned season;
+        bets were already cleared in the same step, so nothing dangles.
+        Returns 'blocked', 'opened', or 'no-new-data'.
         """
+        from .settings_service import settings_service
         rm = self._race_manager
-        if rm and rm.get_next_race() is not None:
-            return "blocked"
-        old_year = rm.get_season_year() if rm else None
-        old_races = rm.get_all_races() if rm else []  # headers for the archive, before the pull replaces them
-        if rm:
-            rm.update_races_from_api()
-        new_year = rm.get_season_year() if rm else None
-        if not new_year or new_year == old_year or archive_service.has_season(new_year):
+        if not rm:
             return "no-new-data"
-        # new season available -> archive old bets under the old year, then clear
+        if rm.get_next_race() is not None:
+            return "blocked"
+        old_year = rm.get_season_year()
+        if not old_year or not rm.get_all_races():
+            return "no-new-data"  # fresh install or already switched (empty season data)
+        new_year = str(int(old_year) + 1)
+        if archive_service.has_season(new_year):
+            return "no-new-data"
+        old_races = rm.get_all_races()  # headers for the archive, before anything changes
         with store_lock():
             data = self.load_all()
             if data.get("race_bets"):
@@ -89,6 +77,11 @@ class BetService:
                     "race_bets": {},
                     "metadata": {"created_at": timezone_utils.now_iso(), "version": "1.0"},
                 })
+            settings_service.set_season(new_year)
+            rm.clear_schedule()  # season data empty until the new season is pulled
+            new_races = rm.fetch_season_schedule(new_year)
+            if new_races:
+                rm.save_races({"races": new_races})
         logger.info("Season switched to %s — old season %s archived, bets reset", new_year, old_year)
         return "opened"
 

@@ -113,7 +113,7 @@ class EventManager:
             if trigger > now:
                 self.schedule_event(f"{suffix}_{race_id}", trigger, callback, data)
 
-    # -- Recurring maintenance job (daily at 00:00 and 12:00 server time) ---
+    # -- Recurring race push job (daily at 00:00 and 12:00 server time) ---
 
     @staticmethod
     def _localize(tz, naive: datetime) -> datetime:
@@ -121,7 +121,7 @@ class EventManager:
             return tz.localize(naive)
         return naive.replace(tzinfo=tz)  # zoneinfo
 
-    def next_maintenance_run(self) -> datetime:
+    def next_race_push_run(self) -> datetime:
         """Next 00:00 or 12:00 in the server's local timezone, as UTC-aware."""
         tz = timezone_utils.local_timezone
         naive = timezone_utils.utc_now().astimezone(tz).replace(tzinfo=None)
@@ -132,20 +132,19 @@ class EventManager:
         next_day = (naive + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
         return self._localize(tz, next_day).astimezone(timezone_utils.utc_timezone)
 
-    def run_maintenance_job(self) -> None:
+    def run_race_push_job(self) -> None:
         """Housekeeping: notification events for today's sessions, then resolve
         closed-but-unresolved races via the F1 API and announce results."""
         from .race_data_manager import race_data_manager
         from .services import bet_service
         from .services.resolution_service import resolution_service
 
-        logger.info("Running maintenance job")
+        logger.info("Running race push job")
         if race_data_manager.is_season_over():
             # Season finished: don't schedule any race events (notifications,
-            # resolve attempts). The maintenance loop keeps ticking and the
-            # weekly refresh keeps pulling the calendar, so when a new season
-            # appears is_season_over() flips back and scheduling resumes.
-            logger.info("Season is over — skipping race event scheduling (weekly refresh still active)")
+            # resolve attempts). The app is pinned to this season — scheduling
+            # resumes only after the admin manually switches to the next season.
+            logger.info("Season is over — race push job idles (waiting for manual season switch)")
             return
         now = timezone_utils.utc_now()
         window_end = now + timedelta(hours=24)
@@ -245,28 +244,28 @@ class EventManager:
             # to 'resolved' (recent races only) — nothing else to do here
             logger.info("Race %s/%s resolved via resolve attempt", race_id, session)
 
-    def _maintenance_tick(self, event_id: str, data: Dict) -> None:
-        """Fire the maintenance job and schedule the next 00:00/12:00 run."""
+    def _race_push_tick(self, event_id: str, data: Dict) -> None:
+        """Fire the race push job and schedule the next 00:00/12:00 run."""
         try:
-            self.run_maintenance_job()
+            self.run_race_push_job()
         except Exception as e:
             logger.error("Maintenance job failed: %s", e)
-        trigger = self.next_maintenance_run()
+        trigger = self.next_race_push_run()
         self.schedule_event(
-            f"maintenance_job_{int(trigger.timestamp())}", trigger, self._maintenance_tick, {}
+            f"race_push_job_{int(trigger.timestamp())}", trigger, self._race_push_tick, {}
         )
 
-    def start_maintenance_job(self) -> None:
-        """Run the maintenance job immediately, then at 00:00/12:00 server time."""
-        self.run_maintenance_job()
-        trigger = self.next_maintenance_run()
+    def start_race_push_job(self) -> None:
+        """Run the race push job immediately, then at 00:00/12:00 server time."""
+        self.run_race_push_job()
+        trigger = self.next_race_push_run()
         self.schedule_event(
-            f"maintenance_job_{int(trigger.timestamp())}", trigger, self._maintenance_tick, {}
+            f"race_push_job_{int(trigger.timestamp())}", trigger, self._race_push_tick, {}
         )
 
     # -- Weekly data refresh (Mondays 00:00 server time) --------------------
 
-    def next_weekly_refresh(self) -> datetime:
+    def next_maintenance_run(self) -> datetime:
         """Next Monday 00:00 in the server's local timezone, as UTC-aware."""
         tz = timezone_utils.local_timezone
         naive = timezone_utils.utc_now().astimezone(tz).replace(tzinfo=None)
@@ -280,41 +279,46 @@ class EventManager:
             )
         return self._localize(tz, candidate).astimezone(timezone_utils.utc_timezone)
 
-    def run_weekly_refresh(self) -> None:
-        """Refresh race schedule and drivers from the F1 API, then reschedule
-        notifications so schedule changes take effect without a restart."""
+    def run_maintenance_job(self) -> None:
+        """Refresh the pinned season's race schedule and drivers from the F1 API.
+        Never switches season — that is a manual admin action only."""
         from .race_data_manager import race_data_manager
         from .services.resolution_service import resolution_service
 
-        logger.info("Running weekly refresh")
-        # One season-switch action, also available as a button on /admin/:
-        # archive the finished season (immutable), then pull new calendar data.
-        # Safe to automate — the archive preserves everything for review.
-        from .services import bet_service
-        result = bet_service.switch_season()
-        if result == "opened":
-            logger.info("Season switch: new season %s opened, old season archived", race_data_manager.get_season_year())
-        logger.info("Race schedule refreshed from F1 API")
+        logger.info("Running maintenance job — weekly refresh of pinned season %s", race_data_manager.get_season_year())
+        schedule_was_empty = not race_data_manager.get_all_races()
+        if race_data_manager.update_races_from_api():
+            logger.info("Race schedule refreshed from F1 API")
+            # New season calendar arrived after a manual switch (schedule was
+            # empty) -> notify the admins
+            if schedule_was_empty and race_data_manager.get_all_races():
+                from .services.notification_service import notification_service
+                year = race_data_manager.get_season_year()
+                logger.info("New season calendar pulled for %s — notifying admins", year)
+                notification_service.send_admin_notification(
+                    f"Season {year} calendar loaded",
+                    f"The {year} F1 calendar was pulled ({len(race_data_manager.get_all_races())} races). Betting is open.",
+                )
         if race_data_manager.update_drivers_from_api():
             logger.info("Drivers refreshed from F1 API")
             resolution_service.refresh_driver_teams()
-        # Notification events are (re)created by the maintenance job's 24h scan
+        # Notification events are (re)created by the race push job's 24h scan
 
-    def _weekly_tick(self, event_id: str, data: Dict) -> None:
+    def _maintenance_tick(self, event_id: str, data: Dict) -> None:
         try:
-            self.run_weekly_refresh()
+            self.run_maintenance_job()
         except Exception as e:
             logger.error("Weekly refresh failed: %s", e)
-        trigger = self.next_weekly_refresh()
+        trigger = self.next_maintenance_run()
         self.schedule_event(
-            f"weekly_refresh_{int(trigger.timestamp())}", trigger, self._weekly_tick, {}
+            f"maintenance_job_{int(trigger.timestamp())}", trigger, self._maintenance_tick, {}
         )
 
-    def start_weekly_refresh(self) -> None:
-        """Schedule the weekly refresh (no immediate run — admin can trigger it)."""
-        trigger = self.next_weekly_refresh()
+    def start_maintenance_job(self) -> None:
+        """Schedule the weekly maintenance job (no immediate run — admin can trigger it)."""
+        trigger = self.next_maintenance_run()
         self.schedule_event(
-            f"weekly_refresh_{int(trigger.timestamp())}", trigger, self._weekly_tick, {}
+            f"maintenance_job_{int(trigger.timestamp())}", trigger, self._maintenance_tick, {}
         )
 
     def _check_events(self) -> None:

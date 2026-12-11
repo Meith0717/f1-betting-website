@@ -29,8 +29,8 @@ _EVENT_LABELS = [
     ("race_start", "Race start", "flag"),
     ("resolve_attempt", "Resolve attempt", "check"),
     ("weekend_overview", "Weekend overview", "calendar"),
-    ("maintenance_job", "Maintenance job", "gear"),
-    ("weekly_refresh", "Weekly refresh", "gear"),
+    ("race_push_job", "Race Push Job", "gear"),
+    ("maintenance_job", "Maintenance Job (weekly)", "gear"),
 ]
 
 
@@ -99,33 +99,38 @@ def admin_dashboard():
     logger.info("Admin dashboard accessed")
 
     users = user_service.load_all()
-    from ..services.view_models import season_view_state
-    from ..services.archive_service import archive_service
-
-    year = race_data_manager.get_season_year()
-    next_race = race_data_manager.get_next_race()
-    state = season_view_state(race_data_manager, archive_service)
     return render_template(
         "admin/dashboard.html",
         users=users,
         total_points=user_service.total_points(),
         races=race_data_manager.get_all_races(),
         active_event_count=len(event_manager.list_events()),
-        season_state=state,
-        season_year=year,
-        next_race=next_race,
-        can_switch=next_race is None,
     )
 
 
 @admin_bp.route("/races")
 @admin_required
 def admin_races():
-    """Admin sub-page: race data management + cancel/reactivate."""
+    """Admin sub-page: season management + race data + cancel/reactivate."""
+    from ..services.archive_service import archive_service
+
+    year = race_data_manager.get_season_year()
+    races = race_data_manager.get_all_races()
+    next_race = race_data_manager.get_next_race()
+    next_year = str(int(year) + 1) if year and year.isdigit() else None  # shown as "Next"; switch target
+    # switch allowed only with a real schedule present, no upcoming race, and
+    # the next year not archived yet — prevents double-switching on empty data
+    can_switch = bool(races) and next_race is None and not (
+        next_year and archive_service.has_season(next_year)
+    )
     return render_template(
         "admin/races.html",
-        races=race_data_manager.get_all_races(),
+        races=races,
         canceled_race_ids=race_data_manager.get_canceled_race_ids(),
+        season_year=year,
+        next_season_year=next_year,
+        next_race=next_race,
+        can_switch=can_switch,
     )
 
 
@@ -395,18 +400,18 @@ def recalculate_points():
 @admin_bp.route("/season/switch", methods=["POST"])
 @admin_required
 def switch_season():
-    """The one season-switch action: archive the current season (if over and
-    not archived) and pull new calendar data. Guarded against archiving while
-    a race is still upcoming."""
+    """The one season-switch action (manual only): archive the pinned season and
+    move to the next year. Guarded against switching while a race is still
+    upcoming or the next season's calendar doesn't exist yet."""
     result = bet_service.switch_season()
     if result == "blocked":
         flash("Cannot switch: a race is still upcoming — wait until the season is over.", "error")
     elif result == "opened":
         year = race_data_manager.get_season_year()
-        flash(f"Season {year} opened — new calendar data found, betting starts at 0 points.", "success")
+        flash(f"Season {year} opened — old season archived, betting starts at 0 points.", "success")
     else:
         year = race_data_manager.get_season_year()
-        flash(f"No new season data for a season after {year or '—'} — nothing was archived. Try again after the first weekend of the new season.", "info")
+        flash(f"No calendar data for season {int(year) + 1 if year and year.isdigit() else 'next'} yet — nothing was archived.", "info")
     return redirect(url_for("admin.admin_dashboard"))
 
 

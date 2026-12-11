@@ -12,6 +12,7 @@ from typing import Dict, List, Optional
 import pytz
 
 from .core import Database, SqliteStore
+from .services.settings_service import settings_service
 from .core.db import store_lock
 from .core.logger import get_logger
 from .timezone_utils import timezone_utils
@@ -106,14 +107,25 @@ class RaceDataManager:
             return False
         return self.get_next_race() is None
 
-    def get_season_year(self) -> Optional[str]:
+    @staticmethod
+    def year_from_races(races: List[Dict]) -> Optional[str]:
         """Season year from race ids ('<slug>_<year>'), or None."""
         years = [
             r["id"].rsplit("_", 1)[-1]
-            for r in self.get_all_races()
+            for r in races
             if r.get("id") and r["id"].rsplit("_", 1)[-1].isdigit()
         ]
         return max(years) if years else None
+
+    def season(self) -> str:
+        """The pinned season year (settings store); falls back to the stored
+        schedule's year during migration, then to 'current' for the very
+        first pull on a fresh install."""
+        return settings_service.get_season() or self.year_from_races(self.get_all_races()) or "current"
+
+    def get_season_year(self) -> Optional[str]:
+        """The pinned season year, or None on a fresh install."""
+        return settings_service.get_season() or self.year_from_races(self.get_all_races())
 
     def get_upcoming_races(self, limit: int = 5) -> List[Dict]:
         return self._upcoming()[:limit]
@@ -225,7 +237,7 @@ class RaceDataManager:
     def fetch_f1_api_data(self) -> Optional[Dict]:
         try:
             import requests
-            resp = requests.get(f"{self.API_BASE}/current.json", timeout=10, headers=self.API_HEADERS)
+            resp = requests.get(f"{self.API_BASE}/{self.season()}.json", timeout=10, headers=self.API_HEADERS)
             resp.raise_for_status()
             return resp.json()
         except Exception as e:
@@ -287,12 +299,32 @@ class RaceDataManager:
 
         return {"races": races}
 
+    def fetch_season_schedule(self, year: str) -> Optional[List[Dict]]:
+        """Pull and transform one season's calendar WITHOUT saving it — lets the
+        caller decide (season switch) before the stored schedule changes."""
+        try:
+            import requests
+            resp = requests.get(f"{self.API_BASE}/{year}.json", timeout=10, headers=self.API_HEADERS)
+            resp.raise_for_status()
+            api_data = resp.json()
+        except Exception as e:
+            logger.error("Error fetching F1 API data for %s: %s", year, e)
+            return None
+        return self.transform_api_data(api_data).get("races", [])
+
     def update_races_from_api(self) -> bool:
+        """Refresh the pinned season's schedule from the API and save it."""
         api_data = self.fetch_f1_api_data()
         if not api_data:
             return False
         with store_lock():
-            self.save_races(self.transform_api_data(api_data))
+            new_races = self.transform_api_data(api_data).get("races", [])
+            self.save_races({"races": new_races})
+            if not settings_service.get_season():
+                year = self.year_from_races(new_races)
+                if year:
+                    settings_service.set_season(year)
+                    logger.info("Pinned season to %s on first pull", year)
         return True
 
     # -- F1 API: drivers ----------------------------------------------------
@@ -301,9 +333,9 @@ class RaceDataManager:
         """Fetch drivers + driver standings (for team mapping) and merge them."""
         try:
             import requests
-            drivers_resp = requests.get(f"{self.API_BASE}/current/drivers.json", timeout=10, headers=self.API_HEADERS)
+            drivers_resp = requests.get(f"{self.API_BASE}/{self.season()}/drivers.json", timeout=10, headers=self.API_HEADERS)
             drivers_resp.raise_for_status()
-            standings_resp = requests.get(f"{self.API_BASE}/current/driverStandings.json", timeout=10, headers=self.API_HEADERS)
+            standings_resp = requests.get(f"{self.API_BASE}/{self.season()}/driverStandings.json", timeout=10, headers=self.API_HEADERS)
             standings_resp.raise_for_status()
 
             drivers = drivers_resp.json().get("MRData", {}).get("DriverTable", {}).get("Drivers", [])
